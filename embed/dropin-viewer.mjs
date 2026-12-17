@@ -1,0 +1,271 @@
+// 3D view of a Drop In layout for the product-page widget (embed/nbf.js): the sections (GLB) and simple stand-in
+// tables on a soft floor shadow, turned with a finger or the mouse. On top of the canvas: dimension lines in inches,
+// a + at every free end of a buildable sofa, and a click on a section picks it.
+import * as THREE from '../vendor/three/three.module.min.js';
+import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from './vendor/libs/meshopt_decoder.module.js';
+
+const CM=0.01,YAW=-0.55,PITCH=0.42,FOV=30,IN=v=>Math.round(v/CM/2.54);
+
+export function webglAvailable(){
+ try{const c=document.createElement('canvas');return Boolean(c.getContext('webgl2')||c.getContext('webgl'));}catch{return false;}
+}
+
+export function createViewer(host,{base,modules,onPick,onSlot,onChange}={}){
+ const canvas=document.createElement('canvas');canvas.className='three-canvas';host.append(canvas);
+ const layer=document.createElement('div');layer.className='ov';host.append(layer);
+ const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
+ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.setClearColor(0xffffff,0);
+ renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+ const scene=new THREE.Scene();
+ scene.add(new THREE.HemisphereLight(0xfffaf2,0xb9ad9a,1.35));
+ const sun=new THREE.DirectionalLight(0xfff4e2,2.1);sun.position.set(-4,9,6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+ Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:0.5,far:30});sun.shadow.bias=-0.0004;sun.shadow.radius=4;scene.add(sun);
+ const fill=new THREE.DirectionalLight(0xe8f0ff,0.55);fill.position.set(6,5,-6);scene.add(fill);
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.ShadowMaterial({opacity:0.16}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+ const camera=new THREE.PerspectiveCamera(FOV,1,0.05,80);
+ let root=null,box=new THREE.Box3(),yaw=YAW,pitch=PITCH,zoom=1,fit=4,token=0,frame=0,dead=false;
+ let offset={x:0,z:0},current=null,dimsOn=true,dimGroup=null,outline=null,labels=[],slotEls=[],ghosts=null,hovering=false,hideTimer=0;
+ // The + show while the pointer is on the sofa (or on a +), and while a section is picked; they fade out a moment after.
+ const plusOn=()=>hovering||Boolean(current?.pick);
+ function applyPlus(){const on=plusOn();layer.classList.toggle('show-plus',on);if(ghosts)ghosts.visible=on;draw();}
+ function hoverOn(){clearTimeout(hideTimer);if(!hovering){hovering=true;applyPlus();}}
+ function hoverOff(){clearTimeout(hideTimer);hideTimer=setTimeout(()=>{if(hovering){hovering=false;applyPlus();}},900);}
+
+ // ---------- models ----------
+ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),models=new Map();
+ const load=kind=>{
+  if(!models.has(kind))models.set(kind,loader.loadAsync(new URL(modules[kind].glb,base).href).then(g=>{g.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});return g.scene;}));
+  return models.get(kind);
+ };
+ const tints=new Map(),averages=new Map();
+ function average(texture){
+  if(averages.has(texture.uuid))return averages.get(texture.uuid);
+  const out=new THREE.Color(1,1,1);
+  try{const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(texture.image,0,0,16,16);
+   const d=x.getImageData(0,0,16,16).data,v=new THREE.Color();let r=0,g=0,b=0;
+   for(let i=0;i<d.length;i+=4){v.setRGB(d[i]/255,d[i+1]/255,d[i+2]/255,THREE.SRGBColorSpace);r+=v.r;g+=v.g;b+=v.b;}
+   const n=d.length/4;out.setRGB(r/n,g/n,b/n);}catch{}
+  averages.set(texture.uuid,out);return out;
+ }
+ function tinted(material,color){
+  const key=material.uuid+color;if(tints.has(key))return tints.get(key);
+  const m=material.clone(),target=new THREE.Color(color);
+  if(m.map){const a=average(m.map),k=(t,v)=>Math.min(12,t/Math.max(v,0.004));m.color.setRGB(k(target.r,a.r),k(target.g,a.g),k(target.b,a.b));}else m.color.copy(target);
+  tints.set(key,m);return m;
+ }
+ function paint(group,kind,tint){
+  const names=modules[kind].paint||[];
+  group.traverse(o=>{if(!o.isMesh)return;const material=o.userData.unpainted||o.material;if(!names.includes(material.name))return;o.userData.unpainted=material;o.material=tint?tinted(material,tint):material;});
+ }
+ // One section: laid with its longer side along the module's, scaled to the footprint, on the floor, turned clockwise
+ // (plan) about its footprint and moved to the part's place.
+ function piece(source,part){
+  const [w,d]=modules[part.kind].sizeCm,m=source.clone(true),holder=new THREE.Group(),g=new THREE.Group();holder.add(m);
+  let size=new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
+  if((size.x>size.z)!==(w>d)){m.rotation.y+=Math.PI/2;m.updateMatrixWorld(true);size=new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());}
+  holder.scale.set(w*CM/size.x,1,d*CM/size.z);holder.updateMatrixWorld(true);
+  const b=new THREE.Box3().setFromObject(holder);holder.position.set(-b.min.x,-b.min.y,-b.min.z);g.add(holder);
+  const angle=((part.rot||0)%360)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+  const corners=[[0,0],[w,0],[w,d],[0,d]].map(([x,y])=>[x*c-y*s,x*s+y*c]);
+  g.position.set((part.x-Math.min(...corners.map(v=>v[0])))*CM,0,(part.y-Math.min(...corners.map(v=>v[1])))*CM);g.rotation.y=-angle;
+  g.userData.partId=part.id;
+  return g;
+ }
+ // Stand-in tables until NBF sends table models: a white top on black steel, or an upholstered cube.
+ const steel=new THREE.MeshStandardMaterial({color:0x1d1d1f,roughness:0.45,metalness:0.6});
+ const stone=new THREE.MeshStandardMaterial({color:0xeeece7,roughness:0.35,metalness:0});
+ function table(t,tint){
+  const g=new THREE.Group(),W=t.w*CM,D=t.d*CM,H=t.h*CM,add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;};
+  if(t.kind==='cube'){
+   const cloth=new THREE.MeshStandardMaterial({color:new THREE.Color(tint||'#6a3e2a'),roughness:0.75});
+   add(new THREE.BoxGeometry(W,H-0.12,D),cloth,W/2,0.09+(H-0.12)/2,D/2);
+   add(new THREE.BoxGeometry(W,0.025,D),stone,W/2,H-0.0125,D/2);
+   for(const [x,z] of [[0.03,0.03],[W-0.03,0.03],[0.03,D-0.03],[W-0.03,D-0.03]])add(new THREE.BoxGeometry(0.025,0.09,0.025),steel,x,0.045,z);
+  }else if(t.kind==='coffee'){
+   add(new THREE.BoxGeometry(W,0.03,D),stone,W/2,H-0.015,D/2);
+   const r=0.012;for(const [x,z] of [[0.04,0.04],[W-0.04,0.04],[0.04,D-0.04],[W-0.04,D-0.04]])add(new THREE.BoxGeometry(r*2,H-0.03,r*2),steel,x,(H-0.03)/2,z);
+   add(new THREE.BoxGeometry(W-0.08,0.02,0.02),steel,W/2,0.06,0.04);add(new THREE.BoxGeometry(W-0.08,0.02,0.02),steel,W/2,0.06,D-0.04);
+  }else{
+   add(new THREE.BoxGeometry(W,0.03,D),stone,W/2,H-0.015,D/2);
+   const posts=t.kind==='pedestal2'?[D*0.28,D*0.72]:[D/2];
+   for(const z of posts){add(new THREE.CylinderGeometry(0.03,0.03,H-0.03,20),steel,W/2,(H-0.03)/2,z);
+    add(new THREE.BoxGeometry(W*0.8,0.03,0.05),steel,W/2,0.015,z);add(new THREE.BoxGeometry(0.05,0.03,Math.min(D,W)*0.8),steel,W/2,0.015,z);}
+  }
+  g.position.set(t.x*CM,0,t.y*CM);
+  return g;
+ }
+ const footprint=s=>{const all=[...s.parts,...(s.tables||[])];return {x0:Math.min(...all.map(p=>p.x)),y0:Math.min(...all.map(p=>p.y)),x1:Math.max(...all.map(p=>p.x+p.w)),y1:Math.max(...all.map(p=>p.y+p.d))};};
+ // The whole layout, centred on the origin by its footprint; resolves once every section's model is in.
+ async function build(s,tint){
+  const sources=await Promise.all(s.parts.map(p=>load(p.kind)));
+  const group=new THREE.Group();
+  s.parts.forEach((p,i)=>{const g=piece(sources[i],p);paint(g,p.kind,tint);group.add(g);});
+  (s.tables||[]).forEach(t=>group.add(table(t,tint)));
+  const f=footprint(s),o={x:(f.x0+f.x1)/2*CM,z:(f.y0+f.y1)/2*CM};
+  group.position.set(-o.x,0,-o.z);group.updateMatrixWorld(true);
+  return {group,offset:o};
+ }
+ // ---------- camera ----------
+ const dirOf=(y,p)=>new THREE.Vector3(Math.sin(y)*Math.cos(p),Math.sin(p),Math.cos(y)*Math.cos(p));
+ function frameFor(cam,b,margin=0.8){
+  const target=b.getCenter(new THREE.Vector3()),dir=dirOf(YAW,PITCH);
+  const pts=[];for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z])pts.push(new THREE.Vector3(x,y,z));
+  let lo=0.5,hi=60;
+  for(let i=0;i<24;i++){const dist=(lo+hi)/2;cam.position.copy(target).addScaledVector(dir,dist);cam.lookAt(target);cam.updateMatrixWorld();
+   if(pts.every(p=>{const v=p.clone().project(cam);return Math.abs(v.x)<=margin&&Math.abs(v.y)<=margin*0.9;}))hi=dist;else lo=dist;}
+  return hi;
+ }
+ function place(){
+  const target=box.isEmpty()?new THREE.Vector3():box.getCenter(new THREE.Vector3());
+  camera.position.copy(target).addScaledVector(dirOf(yaw,pitch),fit*zoom);camera.lookAt(target);camera.updateMatrixWorld();
+ }
+ function resize(){
+  const w=host.clientWidth||1,h=host.clientHeight||1;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  if(root)fit=frameFor(camera,framingBox(),(host.clientWidth||999)<520?0.86:0.72);place();draw();
+ }
+ function draw(){if(dead||frame)return;frame=requestAnimationFrame(()=>{frame=0;renderer.render(scene,camera);overlay();});}
+ new ResizeObserver(resize).observe(host);
+
+ // ---------- dimensions, + and the picked section ----------
+ const world=(xcm,ycm,y)=>new THREE.Vector3(xcm*CM-offset.x,y,ycm*CM-offset.z);
+ const DIM=0xb0532c;
+ function dims(){
+  if(dimGroup){scene.remove(dimGroup);dimGroup=null;}
+  labels.forEach(l=>l.el.remove());labels=[];
+  if(!dimsOn||!root||!current)return;
+  const b=box,g=new THREE.Group(),mat=new THREE.LineBasicMaterial({color:DIM,depthTest:false,transparent:true});
+  const gap=0.16,tick=0.06,y0=0.004,lines=[];
+  const seg=(a,c)=>lines.push(a.x,a.y,a.z,c.x,c.y,c.z);
+  // Width along the front, depth along the right, height up the front right corner.
+  const fz=b.max.z+gap,rx=b.min.x-gap;
+  seg(new THREE.Vector3(b.min.x,y0,fz),new THREE.Vector3(b.max.x,y0,fz));
+  for(const x of [b.min.x,b.max.x]){seg(new THREE.Vector3(x,y0,fz-tick),new THREE.Vector3(x,y0,fz+tick));seg(new THREE.Vector3(x,y0,b.max.z+0.02),new THREE.Vector3(x,y0,fz));}
+  seg(new THREE.Vector3(rx,y0,b.min.z),new THREE.Vector3(rx,y0,b.max.z));
+  for(const z of [b.min.z,b.max.z]){seg(new THREE.Vector3(rx-tick,y0,z),new THREE.Vector3(rx+tick,y0,z));seg(new THREE.Vector3(b.min.x-0.02,y0,z),new THREE.Vector3(rx,y0,z));}
+  const hx=b.max.x+gap,hz=b.max.z+gap;
+  seg(new THREE.Vector3(hx,0,hz),new THREE.Vector3(hx,b.max.y,hz));
+  for(const y of [0,b.max.y])seg(new THREE.Vector3(hx-tick*0.7,y,hz),new THREE.Vector3(hx+tick*0.7,y,hz));
+  seg(new THREE.Vector3(b.max.x,b.max.y,b.max.z),new THREE.Vector3(hx,b.max.y,hz));
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(lines,3));
+  const ls=new THREE.LineSegments(geo,mat);ls.renderOrder=10;g.add(ls);scene.add(g);dimGroup=g;
+  const size=b.getSize(new THREE.Vector3());
+  const label=(text,at,cls)=>{const el=document.createElement('span');el.className='dim '+cls;el.textContent=text;layer.append(el);labels.push({el,at});};
+  label('W '+IN(size.x)+'″',new THREE.Vector3((b.min.x+b.max.x)/2,y0,fz),'w');
+  label('D '+IN(size.z)+'″',new THREE.Vector3(rx,y0,(b.min.z+b.max.z)/2),'d');
+  label('H '+IN(size.y)+'″',new THREE.Vector3(hx,b.max.y/2,hz),'h');
+ }
+ function slots(){
+  slotEls.forEach(s=>s.el.remove());slotEls=[];
+  if(ghosts){scene.remove(ghosts);ghosts=null;}
+  if(current?.slots?.length){
+   ghosts=new THREE.Group();const mat=new THREE.LineDashedMaterial({color:0x8f8478,dashSize:0.05,gapSize:0.035});
+   for(const s of current.slots){const i=3,pts=[world(s.x+i,s.y+i,0.006),world(s.x+s.w-i,s.y+i,0.006),world(s.x+s.w-i,s.y+s.d-i,0.006),world(s.x+i,s.y+s.d-i,0.006),world(s.x+i,s.y+i,0.006)];
+    const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat);l.computeLineDistances();ghosts.add(l);
+    const fillm=new THREE.Mesh(new THREE.PlaneGeometry((s.w-2*i)*CM,(s.d-2*i)*CM),new THREE.MeshBasicMaterial({color:0xb0532c,transparent:true,opacity:0.07,depthWrite:false}));
+    fillm.rotation.x=-Math.PI/2;fillm.position.copy(world(s.x+s.w/2,s.y+s.d/2,0.004));ghosts.add(fillm);}
+   scene.add(ghosts);
+  }
+  layer.classList.toggle('show-plus',plusOn());if(ghosts)ghosts.visible=plusOn();
+  for(const s of current?.slots||[]){
+   const el=document.createElement('button');el.type='button';el.className='plus3d';el.textContent='+';
+   el.setAttribute('aria-label',s.label||'Add a seat');el.title=s.label||'Add a seat';el.dataset.key='slot3d-'+s.key;
+   el.addEventListener('click',e=>{e.stopPropagation();onSlot?.(s.key,el.getBoundingClientRect());});el.addEventListener('pointerenter',hoverOn);el.addEventListener('pointerleave',hoverOff);
+   layer.append(el);slotEls.push({el,at:world(s.x+s.w/2,s.y+s.d/2,0.2)});
+  }
+  // Between two sections: a smaller + on the seam, at seat height.
+  for(const s of current?.seams||[]){
+   const el=document.createElement('button');el.type='button';el.className='plus3d seam';el.textContent='+';
+   el.setAttribute('aria-label',s.label||'Add a piece here');el.title=s.label||'Add a piece here';el.dataset.key='seam3d-'+s.key;
+   el.addEventListener('click',e=>{e.stopPropagation();onSlot?.(s.key,el.getBoundingClientRect());});el.addEventListener('pointerenter',hoverOn);el.addEventListener('pointerleave',hoverOff);
+   layer.append(el);slotEls.push({el,at:world(s.x,s.y,0.48)});
+  }
+ }
+ function highlight(){
+  if(outline){scene.remove(outline);outline=null;}
+  const id=current?.pick;if(!id||!root)return;
+  const g=root.children.find(c=>c.userData.partId===id);if(!g)return;
+  const b=new THREE.Box3().setFromObject(g);b.expandByScalar(0.012);
+  outline=new THREE.Box3Helper(b,new THREE.Color(DIM));outline.material.depthTest=false;outline.renderOrder=11;scene.add(outline);
+ }
+ function overlay(){
+  const w=host.clientWidth,h=host.clientHeight;
+  const put=(el,at)=>{const v=at.clone().project(camera),x=(v.x+1)/2*w,y=(1-v.y)/2*h;el.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-50%)';el.style.visibility=v.z<1?'visible':'hidden';};
+  labels.forEach(l=>put(l.el,l.at));slotEls.forEach(s=>put(s.el,s.at));
+ }
+ function framingBox(){
+  const b=box.clone();if(!current)return b;
+  for(const s of current.slots||[]){b.expandByPoint(world(s.x,s.y,0));b.expandByPoint(world(s.x+s.w,s.y+s.d,0));}
+  if(dimsOn)b.expandByVector(new THREE.Vector3(0.22,0,0.22));
+  return b;
+ }
+
+ // ---------- turning and picking ----------
+ const pointers=new Map();let moved=0;
+ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;});
+ let hoverFrame=0;
+ canvas.addEventListener('pointermove',e=>{
+  if(!pointers.size&&e.pointerType==='mouse'&&root&&!hoverFrame){const cx=e.clientX,cy=e.clientY;hoverFrame=requestAnimationFrame(()=>{hoverFrame=0;
+   const r=canvas.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height*2-1)),camera);
+   if(ray.intersectObjects(root.children,true).length)hoverOn();else hoverOff();});}
+  const last=pointers.get(e.pointerId);if(!last)return;
+  moved+=Math.abs(e.clientX-last.x)+Math.abs(e.clientY-last.y);
+  if(pointers.size===2){const [a,b]=[...pointers.values()];pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const [c,d]=[...pointers.values()];
+   const before=Math.hypot(a.x-b.x,a.y-b.y),after=Math.hypot(c.x-d.x,c.y-d.y);if(before>0){zoom=Math.min(1.8,Math.max(0.45,zoom*before/after));place();draw();onChange?.();}return;}
+  yaw-=(e.clientX-last.x)*0.008;pitch=Math.min(1.35,Math.max(0.06,pitch+(e.clientY-last.y)*0.006));
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});place();draw();onChange?.();
+ });
+ const up=e=>{
+  const was=pointers.has(e.pointerId);pointers.delete(e.pointerId);
+  if(!was||moved>6||e.type==='pointercancel'||!root||!current?.pickable)return;
+  const r=canvas.getBoundingClientRect(),ray=new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1)),camera);
+  const hit=ray.intersectObjects(root.children,true)[0];let o=hit?.object;while(o&&o.userData.partId===undefined&&o!==root)o=o.parent;
+  onPick?.(o&&o.userData.partId!==undefined?o.userData.partId:null);
+ };
+ canvas.addEventListener('pointerup',up);canvas.addEventListener('pointerleave',hoverOff);canvas.addEventListener('pointercancel',up);
+ canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.min(1.8,Math.max(0.45,zoom*Math.exp(e.deltaY*0.0012)));place();draw();onChange?.();},{passive:false});
+
+ return {
+  // Shows a layout {parts, tables, slots, pick, pickable} in a fabric tint; the latest call wins. Returns its size in inches.
+  async show(s,tint){
+   const mine=++token,{group,offset:o}=await build(s,tint);if(mine!==token||dead)return null;
+   const same=current&&root&&current.key===s.key;
+   if(root)scene.remove(root);root=group;scene.add(root);offset=o;current=s;box=new THREE.Box3().setFromObject(root);
+   if(!same){fit=frameFor(camera,framingBox(),(host.clientWidth||999)<520?0.86:0.72);}
+   place();dims();slots();highlight();draw();
+   const size=box.getSize(new THREE.Vector3());return {w:IN(size.x),d:IN(size.z),h:IN(size.y)};
+  },
+  // Only the pick or the + changed: no reload of the models.
+  update(s){if(!root)return;current={...current,...s};slots();highlight();applyPlus();},
+  reframe(){if(!root)return;fit=frameFor(camera,framingBox(),(host.clientWidth||999)<520?0.86:0.72);place();draw();},
+  setDims(on){dimsOn=on;dims();if(root){fit=frameFor(camera,framingBox(),(host.clientWidth||999)<520?0.86:0.72);place();}draw();},
+  // A still of another layout from the default angle, for a size card; the view is left as it was.
+  async snapshot(s,tint,width=360,height=220){
+   const {group}=await build(s,tint);if(dead)return null;
+   const shot=new THREE.PerspectiveCamera(FOV,width/height,0.05,80),b=new THREE.Box3().setFromObject(group);
+   const dist=frameFor(shot,b,0.86),target=b.getCenter(new THREE.Vector3());
+   shot.position.copy(target).addScaledVector(dirOf(YAW,PITCH),dist);shot.lookAt(target);
+   return still(group,shot,width,height);
+  },
+  // The current view at a large size, without the dimension lines and the pick: for Render and the PDF.
+  async still(width=1600,height=1200){
+   if(!root)return null;const shot=camera.clone();shot.aspect=width/height;shot.updateProjectionMatrix();
+   return still(null,shot,width,height);
+  },
+  reset(){yaw=YAW;pitch=PITCH;zoom=1;place();draw();},
+  get turned(){return yaw!==YAW||pitch!==PITCH||zoom!==1;},
+  destroy(){dead=true;renderer.dispose();canvas.remove();layer.remove();}
+ };
+ function still(group,shot,width,height){
+  const hidden=[dimGroup,outline,ghosts].filter(Boolean).map(o=>[o,o.visible]);hidden.forEach(([o])=>o.visible=false);renderer.setClearColor(0xffffff,1);
+  if(group){if(root)root.visible=false;scene.add(group);}
+  const size=renderer.getSize(new THREE.Vector2()),ratio=renderer.getPixelRatio();
+  renderer.setPixelRatio(1);renderer.setSize(width,height,false);renderer.render(scene,shot);const url=canvas.toDataURL('image/jpeg',0.9);
+  renderer.setPixelRatio(ratio);renderer.setSize(size.x,size.y,false);
+  if(group){scene.remove(group);if(root)root.visible=true;}
+  hidden.forEach(([o,was])=>o.visible=was);renderer.setClearColor(0xffffff,0);renderer.render(scene,camera);
+  return url;
+ }
+}

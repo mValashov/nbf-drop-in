@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drop In Lounge · configurator demo page</title>
+<style>
+ body{margin:0;background:#f5f1ea;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#221c18}
+ .bar{background:#221c18;color:#f5f1ea;font-size:13px;padding:8px 24px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+ .bar label{display:flex;gap:6px;align-items:center}
+ main{max-width:1240px;margin:0 auto;padding:20px 24px 60px}
+ .crumbs{font-size:13px;color:#6f655c;margin:6px 0 18px}
+ .card{background:#fffdf9;border:1px solid #e4ddd3;border-radius:16px;padding:24px}
+ .log{margin-top:28px;font:12px/1.5 ui-monospace,Consolas,monospace;background:#fff;border:1px solid #e4ddd3;border-radius:12px;padding:12px 14px;max-height:220px;overflow:auto;white-space:pre-wrap}
+ .log h2{font:600 13px system-ui,sans-serif;margin:0 0 6px}
+ .toast{position:fixed;right:20px;top:20px;background:#2f6b3a;color:#fff;border-radius:10px;padding:10px 16px;opacity:0;transition:opacity .2s}
+ .toast.on{opacity:1}
+ @media (max-width:600px){main{padding:12px}.card{padding:14px}}
+</style>
+</head>
+<body>
+<div class="bar"><span>Archivizer · Drop In Lounge configurator on a demo product page · demo prices and SKUs</span></div>
+<main>
+ <p class="crumbs">Lounge furniture › Drop In Lounge › Modular Seating</p>
+ <div class="card">
+  <!-- The two lines that go on the product page. -->
+  <div data-archivizer="dropin-lounge" data-preset="loveseat" data-fabric="chestnut"></div>
+  <script src="embed/nbf.js?v=7" async></script>
+ </div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+ // Stand-in for the adapter NBF's site will have: it takes the widget's lines and answers once its cart has them.
+ const log=null,toast=document.getElementById('toast');
+ const write=(name,data)=>console.log(name,data);
+ window.dataLayer=window.dataLayer||[];
+ const push=window.dataLayer.push.bind(window.dataLayer);
+ window.dataLayer.push=(...items)=>{items.forEach(i=>write('dataLayer',i));return push(...items);};
+ document.addEventListener('archivizer:add-to-cart',e=>{
+  const d=e.detail;write('archivizer:add-to-cart',{lines:d.lines,total:d.total,configuration:d.configuration});
+  setTimeout(()=>{
+   const ok=true;
+   if(ok){toast.textContent='Added · '+d.lines.map(l=>l.qty+' × '+l.name).join(', ');toast.classList.add('on');setTimeout(()=>toast.classList.remove('on'),2600);}
+   const result=ok?{id:d.id,ok:true,cartUrl:'#cart'}:{id:d.id,ok:false,error:'The cart is not available right now. Try again.'};
+   write('archivizer:cart-result',result);window.dispatchEvent(new CustomEvent('archivizer:cart-result',{detail:result}));
+  },700);
+ });
+</script>
+</body>
+</html>

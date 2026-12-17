@@ -1,0 +1,584 @@
+{
+ "collection": "drop-in-lounge",
+ "title": "Drop In Lounge · Modular Seating",
+ "currency": "USD",
+ "demo": true,
+ "note": "Demo data for the product-page pilot. Preset prices and the one SKU are from the spec’s preset table; module prices are demo values. Sizes with tables are laid out from NBF’s product photos, with simple stand-in tables until NBF sends table models. Every view is the 3D models; no photos or renders.",
+ "defaultPreset": "loveseat",
+ "defaultFabric": "chestnut",
+ "modules": {
+  "armless": {
+   "name": "Armless seat",
+   "sku": "284581",
+   "price": 309,
+   "demo": true,
+   "widthIn": 29.5,
+   "sizeCm": [
+    73,
+    74.5
+   ],
+   "glb": "furniture/dropin-armless.glb",
+   "paint": [
+    "vr_Material #16759"
+   ]
+  },
+  "corner": {
+   "name": "Corner seat",
+   "sku": "284575",
+   "price": 399,
+   "demo": true,
+   "widthIn": 29.5,
+   "sizeCm": [
+    74.6,
+    73.2
+   ],
+   "glb": "furniture/dropin-corner.glb",
+   "paint": [
+    "vr_Material #16759"
+   ]
+  },
+  "backless": {
+   "name": "Backless seat",
+   "sku": "284578",
+   "price": 239,
+   "demo": true,
+   "widthIn": 29.5,
+   "sizeCm": [
+    72.9,
+    74.5
+   ],
+   "glb": "furniture/dropin-backless.glb",
+   "paint": [
+    "vr_Material #16757"
+   ]
+  }
+ },
+ "fabrics": [
+  {
+   "key": "black",
+   "name": "Black Vinyl",
+   "swatch": "#262626",
+   "tint": "#262626",
+   "skuSuffix": "",
+   "demo": true
+  },
+  {
+   "key": "chestnut",
+   "name": "Chestnut Vinyl",
+   "swatch": "#6a3e2a",
+   "tint": "#6a3e2a",
+   "skuSuffix": "_11"
+  },
+  {
+   "key": "gray",
+   "name": "Gray",
+   "swatch": "#9a9a98",
+   "tint": null,
+   "skuSuffix": "",
+   "demo": true
+  },
+  {
+   "key": "green",
+   "name": "Green",
+   "swatch": "#5f7564",
+   "tint": "#5f7564",
+   "skuSuffix": "",
+   "demo": true
+  },
+  {
+   "key": "navy",
+   "name": "Navy",
+   "swatch": "#2e3a56",
+   "tint": "#2e3a56",
+   "skuSuffix": "",
+   "demo": true
+  },
+  {
+   "key": "rust",
+   "name": "Rust",
+   "swatch": "#b4532f",
+   "tint": "#a24a2c",
+   "skuSuffix": "",
+   "demo": true
+  }
+ ],
+ "presets": [
+  {
+   "key": "loveseat",
+   "name": "Loveseat",
+   "price": {
+    "chestnut": 789
+   },
+   "sku": "",
+   "demo": true,
+   "cfg": {
+    "row": [
+     {
+      "kind": "corner"
+     },
+     {
+      "kind": "corner"
+     }
+    ],
+    "wings": {
+     "left": [],
+     "right": []
+    }
+   }
+  },
+  {
+   "key": "sofa",
+   "name": "Sofa",
+   "price": {
+    "chestnut": 1089
+   },
+   "sku": "",
+   "demo": true,
+   "cfg": {
+    "row": [
+     {
+      "kind": "corner"
+     },
+     {
+      "kind": "armless"
+     },
+     {
+      "kind": "corner"
+     }
+    ],
+    "wings": {
+     "left": [],
+     "right": []
+    }
+   }
+  },
+  {
+   "key": "area-1",
+   "name": "Area 1",
+   "price": {
+    "chestnut": 1299
+   },
+   "sku": "",
+   "demo": true,
+   "cfg": null,
+   "layout": [
+    {
+     "id": "p0",
+     "kind": "armless",
+     "x": 0.2,
+     "y": 1.0,
+     "w": 74.5,
+     "d": 73,
+     "rot": 90
+    },
+    {
+     "id": "p1",
+     "kind": "armless",
+     "x": 76.0,
+     "y": 0.2,
+     "w": 73,
+     "d": 74.5,
+     "rot": 180
+    },
+    {
+     "id": "p2",
+     "kind": "armless",
+     "x": 75.2,
+     "y": 76.0,
+     "w": 74.5,
+     "d": 73,
+     "rot": 270
+    },
+    {
+     "id": "p3",
+     "kind": "armless",
+     "x": 1.0,
+     "y": 75.2,
+     "w": 73,
+     "d": 74.5,
+     "rot": 0
+    }
+   ],
+   "tables": []
+  },
+  {
+   "key": "area-2",
+   "name": "Area 2",
+   "price": {
+    "chestnut": 2219
+   },
+   "sku": "",
+   "demo": true,
+   "cfg": null,
+   "layout": [
+    {
+     "id": "p0",
+     "kind": "backless",
+     "x": 1.0,
+     "y": 0.2,
+     "w": 72.9,
+     "d": 74.5,
+     "rot": 0
+    },
+    {
+     "id": "p1",
+     "kind": "armless",
+     "x": 76.0,
+     "y": 0.2,
+     "w": 73,
+     "d": 74.5,
+     "rot": 180
+    },
+    {
+     "id": "p2",
+     "kind": "armless",
+     "x": 151.0,
+     "y": 0.2,
+     "w": 73,
+     "d": 74.5,
+     "rot": 180
+    },
+    {
+     "id": "p3",
+     "kind": "backless",
+     "x": 226.1,
+     "y": 0.2,
+     "w": 72.9,
+     "d": 74.5,
+     "rot": 0
+    },
+    {
+     "id": "p4",
+     "kind": "backless",
+     "x": 1.0,
+     "y": 75.2,
+     "w": 72.9,
+     "d": 74.5,
+     "rot": 0
+    },
+    {
+     "id": "p5",
+     "kind": "armless",
+     "x": 76.0,
+     "y": 75.2,
+     "w": 73,
+     "d": 74.5,
+     "rot": 0
+    },
+    {
+     "id": "p6",
+     "kind": "armless",
+     "x": 151.0,
+     "y": 75.2,
+     "w": 73,
+     "d": 74.5,
+     "rot": 0
+    },
+    {
+     "id": "p7",
+     "kind": "backless",
+     "x": 226.1,
+     "y": 75.2,
+     "w": 72.9,
+     "d": 74.5,
+     "rot": 0
+    }
+   ],
+   "tables": []
+  },
+  {
+   "key": "booth-2",
+   "name": "Booth for 2",
+   "price": {
+    "chestnut": 829
+   },
+   "sku": "",
+   "demo": true,
+   "cfg": null,
+   "layout": [
+    {
+     "id": "p0",
+     "kind": "armless",
+     "x": 0.2,
+     "y": 1.0,
+     "w": 74.5,
+     "d": 73,
+     "rot": 270
+    },
+    {
+     "id": "p1",
+     "kind": "armless",
+     "x": 150.2,
+     "y": 1.0,
+     "w": 74.5,
+     "d": 73,
+     "rot": 90
+    }
+   ],
+   "tables": [
+    {
+     "kind": "pedestal",
+     "x": 79.5,
+     "y": 4.5,
+     "w": 66,
+     "d": 66,
+     "h": 74
+    }
+   ]
+  },
+  {
+   "key": "booth-4",
+   "name": "Booth for 4",
+   "price": {
+    "chestnut": 1649
+   },
+   "sku": "",
+   "demo": true,
+   "cfg": null,
+   "layout": [
+    {
+     "id": "p0",
+     "kind": "armless",
+     "x": 0.2,
+     "y": 1.0,
+     "w": 74.5,
+     "d": 73,
+     "rot": 270
+    },
+    {
+     "id": "p1",
+     "kind": "armless",
+     "x": 0.2,
+     "y": 76.0,
+     "w": 74.5,
+     "d": 73,
+     "rot": 270
+    },
+    {
+     "id": "p2",
+     "kind": "armless",
+     "x": 150.2,
+     "y": 1.0,
+     "w": 74.5,
+     "d": 73,
+     "rot": 90
+    },
+    {
+     "id": "p3",
+     "kind": "armless",
+     "x": 150.2,
+     "y": 76.0,
+     "w": 74.5,
+     "d": 73,
+     "rot": 90
+    }
+   ],
+   "tables": [
+    {
+     "kind": "pedestal2",
+     "x": 79.5,
+     "y": 7.5,
+     "w": 66,
+     "d": 135,
+     "h": 74
+    }
+   ]
+  },
+  {
+   "key": "seating-area-1",
+   "name": "Seating Area 1",
+   "price": {
+    "chestnut": 2889
+   },
+   "sku": "",
+   "demo": true,
+   "cfg": null,
+   "layout": [
+    {
+     "id": "p0",
+     "kind": "corner",
+     "x": 75.2,
+     "y": 0.9,
+     "w": 74.6,
+     "d": 73.2,
+     "rot": 0
+    },
+    {
+     "id": "p1",
+     "kind": "armless",
+     "x": 151.0,
+     "y": 0.2,
+     "w": 73,
+     "d": 74.5,
+     "rot": 0
+    },
+    {
+     "id": "p2",
+     "kind": "armless",
+     "x": 226.0,
+     "y": 0.2,
+     "w": 73,
+     "d": 74.5,
+     "rot": 0
+    },
+    {
+     "id": "p3",
+     "kind": "corner",
+     "x": 300.9,
+     "y": 0.2,
+     "w": 73.2,
+     "d": 74.6,
+     "rot": 90
+    },
+    {
+     "id": "p4",
+     "kind": "armless",
+     "x": 76.0,
+     "y": 169.0,
+     "w": 73,
+     "d": 74.5,
+     "rot": 180
+    },
+    {
+     "id": "p5",
+     "kind": "armless",
+     "x": 300.2,
+     "y": 106.0,
+     "w": 74.5,
+     "d": 73,
+     "rot": 90
+    }
+   ],
+   "tables": [
+    {
+     "kind": "cube",
+     "x": 0.0,
+     "y": 0.0,
+     "w": 73,
+     "d": 73,
+     "h": 56
+    },
+    {
+     "kind": "coffee",
+     "x": 153.8,
+     "y": 86.2,
+     "w": 135,
+     "d": 62,
+     "h": 38
+    }
+   ]
+  },
+  {
+   "key": "seating-area-2",
+   "name": "Seating Area 2",
+   "short": "148 × 161″",
+   "price": {
+    "chestnut": 3389
+   },
+   "sku": "111214",
+   "demo": true,
+   "cfg": null,
+   "layout": [
+    {
+     "id": "p0",
+     "kind": "corner",
+     "x": 75.2,
+     "y": 0.9,
+     "w": 74.6,
+     "d": 73.2,
+     "rot": 0
+    },
+    {
+     "id": "p1",
+     "kind": "armless",
+     "x": 151.0,
+     "y": 0.2,
+     "w": 73,
+     "d": 74.5,
+     "rot": 0
+    },
+    {
+     "id": "p2",
+     "kind": "armless",
+     "x": 226.0,
+     "y": 0.2,
+     "w": 73,
+     "d": 74.5,
+     "rot": 0
+    },
+    {
+     "id": "p3",
+     "kind": "corner",
+     "x": 300.9,
+     "y": 0.2,
+     "w": 73.2,
+     "d": 74.6,
+     "rot": 90
+    },
+    {
+     "id": "p4",
+     "kind": "armless",
+     "x": 0.2,
+     "y": 76.0,
+     "w": 74.5,
+     "d": 73,
+     "rot": 270
+    },
+    {
+     "id": "p5",
+     "kind": "corner",
+     "x": 0.9,
+     "y": 150.2,
+     "w": 73.2,
+     "d": 74.6,
+     "rot": 270
+    },
+    {
+     "id": "p6",
+     "kind": "armless",
+     "x": 300.2,
+     "y": 113.5,
+     "w": 74.5,
+     "d": 73,
+     "rot": 90
+    },
+    {
+     "id": "p7",
+     "kind": "backless",
+     "x": 151.1,
+     "y": 236.5,
+     "w": 72.9,
+     "d": 74.5,
+     "rot": 0
+    },
+    {
+     "id": "p8",
+     "kind": "backless",
+     "x": 226.1,
+     "y": 236.5,
+     "w": 72.9,
+     "d": 74.5,
+     "rot": 0
+    }
+   ],
+   "tables": [
+    {
+     "kind": "cube",
+     "x": 0.0,
+     "y": 0.0,
+     "w": 73,
+     "d": 73,
+     "h": 56
+    },
+    {
+     "kind": "coffee",
+     "x": 116.2,
+     "y": 108.8,
+     "w": 170,
+     "d": 64,
+     "h": 38
+    }
+   ]
+  }
+ ]
+}
