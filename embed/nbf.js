@@ -30,7 +30,7 @@
  const dataFiles=new Map();
  const needData=url=>{if(!dataFiles.has(url))dataFiles.set(url,fetch(url).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}));return dataFiles.get(url);};
  let viewerModule=null;
- const needViewer=()=>viewerModule||=import(new URL('embed/dropin-viewer.mjs?v=13',BASE).href);
+ const needViewer=()=>viewerModule||=import(new URL('embed/dropin-viewer.mjs?v=14',BASE).href);
 
  // Analytics: every event goes to the page's dataLayer (GA4 / GTM) with the visitor's A/B group; no personal data.
  function track(name,data){(window.dataLayer=window.dataLayer||[]).push({event:name,archivizer_collection:'drop-in-lounge',...data});}
@@ -114,7 +114,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .selbar .go{background:var(--accent);border-color:var(--accent);color:#fff}
 .hint3d{position:absolute;left:0;top:0;z-index:4;background:rgba(36,28,24,.92);color:#fff;font-size:12px;padding:6px 10px;border-radius:8px;pointer-events:none;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.2)}
 .hint3d[hidden]{display:none}
-.bubble{position:absolute;left:0;top:0;pointer-events:none;opacity:0;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:var(--accent);color:#fff;font-size:19px;font-weight:500;line-height:1;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.25);touch-action:manipulation;transition:transform .12s}
+.seltag{position:absolute;left:0;top:0;background:var(--accent);color:#fff;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;pointer-events:none;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.2)}
+.seltag[hidden]{display:none}
+.bubble{position:absolute;left:0;top:0;pointer-events:none;opacity:0;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:var(--accent);color:#fff;font-size:19px;font-weight:500;line-height:1;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.25);touch-action:manipulation;transition:transform .12s}
 @media (pointer:coarse){.bubble{width:34px;height:34px;font-size:22px}}
 .bubble::before{content:'';position:absolute;inset:-8px;border-radius:50%}
 .bubble:hover,.bubble[data-state=hot]{box-shadow:0 0 0 5px rgba(176,83,44,.28),0 2px 8px rgba(0,0,0,.25)}
@@ -286,6 +288,7 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
    const on=Boolean(cfg);
    s.slots=on?this.M.openings(cfg,s.parts,this.size()('armless')).map(q=>({key:q.side,x:q.x,y:q.y,w:q.w,d:q.d,label:'Add a seat '+this.where(cfg,q)})):[];
    s.seams=on?this.seams(cfg,s.parts,s.slots):[];
+   const ps=this.pick&&cfg&&this.M.find(cfg,this.pick)?.section;s.pickLabel=ps?this.pieceInfo(ps.kind).title:'';
    s.pick=this.pick;s.pending=this.pending?.key||null;s.pickable=Boolean(cfg);return s;
   }
   // Places between two sections where a piece can go in: along the row, and along each wing (its first seat included).
@@ -451,7 +454,7 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
    }
    const sec=this.cfg&&this.M.find(this.cfg,t.part)?.section;
    if(!this.pending)v.preview(null);
-   v.hint(sec?'<b>'+esc(this.pieceInfo(sec.kind).title)+'</b> · scroll to swap · click to select':null);
+   v.hint(sec&&this.marksShown?'<b>'+esc(this.pieceInfo(sec.kind).title)+'</b> · scroll to swap · click to select':null);
   }
   onWheel(t,dir){
    if(t.slot){
@@ -569,7 +572,7 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
    pv.addEventListener('pointerleave',()=>this.planOut());}
   planOut(){clearTimeout(this.planTimer);this.planTimer=setTimeout(()=>{this.planHover=false;this.planPlus();},900);}
   caption(s){
-   const hint=matchMedia('(pointer:coarse)').matches&&this.cfg?'Tap the sofa to show the + between and beside the sections':this.cfg&&this.view==='3d'?'Point at the sofa to see the + · drag to turn':this.building?'Tap a + to add a piece':this.view==='3d'?'Drag to turn · pinch or scroll to zoom':'Seen from above';
+   const hint=this.cfg?(this.marksShown?'Tap a + to add a piece · tap beside the sofa to finish':'Tap the sofa to add or change sections · drag to turn'):this.view==='3d'?'Drag to turn · pinch or scroll to zoom':'Seen from above';
    this.$('.cap').textContent=this.sizeText(true)+' · '+hint;
   }
   renderGallery(){
@@ -591,7 +594,7 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
    const tray=this.$('.tray'),cfg=this.cfg;if(!tray)return;
    if(!cfg||this.view==='none'){tray.hidden=true;tray.innerHTML='';return;}
    const p=this.pending,keys=p?[p.key]:[...this.scene(true).slots,...this.scene(true).seams].map(q=>q.key);
-   tray.innerHTML='<span class="lead">'+(p?'Add here:':(matchMedia('(pointer:coarse)').matches?'Tap the sofa, then a <b>+</b>':'Point at the sofa, then click a <b>+</b>'))+'</span>'+this.kinds().map(k=>{
+   tray.innerHTML='<span class="lead">'+(p?'Add here:':'Tap the sofa, then a <b>+</b>')+'</span>'+this.kinds().map(k=>{
     const can=keys.some(key=>typeof this.placed(cfg,k,key,'try')!=='string'),i=this.pieceInfo(k);
     return '<div class="chip'+(can?'':' no')+'" role="button" tabindex="0" data-key="chip-'+k+'" data-drag="'+k+'" aria-label="'+esc(i.title)+', '+this.money(this.modules[k].price)+(can?'':' (no place for it)')+'" title="'+esc(can?i.desc:'No place for a '+i.title.toLowerCase()+' in this layout')+'"'+(can?'':' aria-disabled="true"')+(p&&can&&k===p.kind?' data-on="1"':'')+'><img data-mod-img="'+k+'" src="'+esc(this.pieceImg(k))+'" alt=""><span><b>'+esc(i.title)+'</b><small>'+this.money(this.modules[k].price)+'</small></span></div>';}).join('');
    tray.hidden=false;
@@ -618,7 +621,7 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
   updateView(){
    const s=this.scene();this.renderBars();this.caption(s);
    if(this.view==='plan')this.planView(s);
-   this.viewer?.update({pick:s.pick,pending:s.pending,slots:s.slots,seams:s.seams,pickable:s.pickable});this.syncDims();
+   this.viewer?.update({pick:s.pick,pickLabel:s.pickLabel,pending:s.pending,slots:s.slots,seams:s.seams,pickable:s.pickable});this.syncDims();
   }
   // ---------- 3D ----------
   need3d(quiet){

@@ -71,3 +71,9 @@ To put it online: upload this folder as it is to any static host (index.html at 
 
 - The + now show as soon as the pointer is on the sofa, with no need to open Build your own first. They fade out about a second after the pointer leaves. On a phone they appear after a tap on the sofa, and a tap beside it hides them.
 - The + between sections are small dark dots with a white +, sitting right on each seam just above the backrest; the leader line is gone.
+
+## 21 Dec, 16:30
+
+- The + show after a click on the sofa (not on hover); a click beside it hides them.
+- Between sections, the + is raised above the sofa on a leader line, so it never covers the product.
+- A selected section is no longer lightened. It gets an accent outline on the floor under it and a name tag in front of it ("Armless seat"). The hint by the pointer shows only while the + are on.

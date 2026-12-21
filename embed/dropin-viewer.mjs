@@ -38,7 +38,7 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
  let inView=false,hideTimer=0,target=null,wheelAt=0,wheelSum=0,cursor={x:0,y:0};
  const hintEl=document.createElement('div');hintEl.className='hint3d';hintEl.hidden=true;layer.append(hintEl);
  let hoverShow=false,hoverTimer=0,dragging=false,shown=false,markStates=null,flashUntil=0,fade=1,fadeFrame=0,bubbles=[];
- const marksOn=()=>Boolean(markers)&&(dragging||shown||hoverShow||Boolean(current?.pending)||performance.now()<flashUntil);
+ const marksOn=()=>Boolean(markers)&&(dragging||shown||Boolean(current?.pending)||performance.now()<flashUntil);
  function applyMarks(){
   const on=marksOn();cancelAnimationFrame(fadeFrame);
   if(!markers){draw();return;}
@@ -221,14 +221,15 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
    for(const s of ends)flat(s.w-6,s.d-6,'end',s.key,s.x+s.w/2,s.y+s.d/2,0.004);
    const top=box.isEmpty()?0.78:box.max.y,lines=[];
    for(const s of seams){
+    const a=world(s.x,s.y,top+0.03),b=world(s.x,s.y,top+0.21);lines.push(a.x,a.y,a.z,b.x,b.y,b.z);
     const el=document.createElement('button');el.type='button';el.className='bubble';el.textContent='+';el.dataset.key='seam3d-'+s.key;
     el.setAttribute('aria-label',s.label||'Add a piece between these sections');el.title=s.label||'Add a piece here';
     el.addEventListener('click',e=>{e.stopPropagation();onSlot?.(s.key,{x:e.clientX,y:e.clientY},e.pointerType||'mouse');});
     el.addEventListener('pointerenter',()=>{if(!dragging)setTarget({slot:s.key});});el.addEventListener('pointerleave',()=>{if(target?.slot===s.key)setTarget(null);});
-    layer.append(el);bubbles.push({el,key:s.key,at:world(s.x,s.y,top+0.08)});
+    layer.append(el);bubbles.push({el,key:s.key,at:world(s.x,s.y,top+0.25)});
    }
    if(lines.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(lines,3));
-    const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x8a7d70,transparent:true,opacity:0.8,depthTest:false}));l.renderOrder=12;l.userData.leader=true;markers.add(l);}
+    const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x3a302a,transparent:true,opacity:0.8,depthTest:false}));l.renderOrder=12;l.userData.leader=true;markers.add(l);}
    scene.add(markers);
   }
   paintMarks();applyMarks();
@@ -247,8 +248,6 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   glow();
  }
  function setTarget(t,force){
-  if(t){clearTimeout(hoverTimer);if(!hoverShow){hoverShow=true;applyMarks();}}
-  else if(hoverShow){clearTimeout(hoverTimer);hoverTimer=setTimeout(()=>{if(!target){hoverShow=false;applyMarks();}},900);}
   const same=(t?.slot||t?.part||null)===(target?.slot||target?.part||null);
   target=t;if(!same||force){paintMarks();onTarget?.(t?{...t}:null);}
   if(!t){hintEl.hidden=true;}
@@ -268,7 +267,7 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   if(!root)return;
   for(const g of root.children){
    const id=g.userData.partId;if(id===undefined)continue;
-   const level=id===current?.pick?0.16:(target?.part===id&&!dragging)?0.07:0;
+   const level=0;
    g.traverse(o=>{if(!o.isMesh)return;
     if(level){if(!o.userData.own){o.userData.base=o.material;o.material=o.material.clone();o.userData.own=true;}
      o.material.emissive?.setHex(HOT);if(o.material.emissive)o.material.emissiveIntensity=level;}
@@ -276,11 +275,25 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   }
   draw();
  }
- function highlight(){glow();}
+ let selMark=null;const selTag=document.createElement('div');selTag.className='seltag';selTag.hidden=true;layer.append(selTag);let selAt=null;
+ const selTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  x.fillStyle='rgba(255,255,255,0.22)';x.beginPath();x.roundRect(10,10,236,236,28);x.fill();x.strokeStyle='#fff';x.lineWidth=12;x.beginPath();x.roundRect(10,10,236,236,28);x.stroke();
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
+ function highlight(){
+  glow();
+  if(selMark){scene.remove(selMark);selMark=null;}selTag.hidden=true;selAt=null;
+  const id=current?.pick;if(!id||!root)return;
+  const g=root.children.find(c=>c.userData.partId===id);if(!g)return;
+  const b=new THREE.Box3().setFromObject(g),w=b.max.x-b.min.x+0.07,d=b.max.z-b.min.z+0.07;
+  selMark=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({map:selTex,color:HOT,transparent:true,depthWrite:false}));
+  selMark.rotation.x=-Math.PI/2;selMark.position.set((b.min.x+b.max.x)/2,0.003,(b.min.z+b.max.z)/2);selMark.renderOrder=1;scene.add(selMark);
+  if(current.pickLabel){selTag.textContent=current.pickLabel;selTag.hidden=false;const c=new THREE.Vector3((b.min.x+b.max.x)/2,0,(b.min.z+b.max.z)/2),to=camera.position.clone().setY(0).sub(c).normalize(),r=Math.max(b.max.x-b.min.x,b.max.z-b.min.z)*0.5+0.14;selAt=c.addScaledVector(to,r);}
+  draw();
+ }
  function overlay(){
   const w=host.clientWidth,h=host.clientHeight;
   const put=(el,at)=>{const v=at.clone().project(camera),x=(v.x+1)/2*w,y=(1-v.y)/2*h;el.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-50%)';el.style.visibility=v.z<1?'visible':'hidden';};
-  labels.forEach(l=>put(l.el,l.at));bubbles.forEach(b=>put(b.el,b.at));
+  labels.forEach(l=>put(l.el,l.at));bubbles.forEach(b=>put(b.el,b.at));if(selAt&&!selTag.hidden)put(selTag,selAt);
  }
  function framingBox(){
   const b=box.clone();if(!current)return b;
@@ -389,7 +402,7 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   destroy(){dead=true;renderer.dispose();canvas.remove();layer.remove();}
  };
  function still(group,shot,width,height){
-  const hidden=[dimGroup,markers,ghost].filter(Boolean).map(o=>[o,o.visible]);hidden.forEach(([o])=>o.visible=false);renderer.setClearColor(0xffffff,1);
+  const hidden=[dimGroup,markers,ghost,selMark].filter(Boolean).map(o=>[o,o.visible]);hidden.forEach(([o])=>o.visible=false);renderer.setClearColor(0xffffff,1);
   if(group){if(root)root.visible=false;scene.add(group);}
   const size=renderer.getSize(new THREE.Vector2()),ratio=renderer.getPixelRatio();
   renderer.setPixelRatio(1);renderer.setSize(width,height,false);renderer.render(scene,shot);const url=canvas.toDataURL('image/jpeg',0.9);
