@@ -93,3 +93,8 @@ To put it online: upload this folder as it is to any static host (index.html at 
 - Round + buttons sit on the cushion joints. The 3D view and plan use the same shared edge, including where a wing joins a corner. Dashed outlines still extend the ends.
 - The buttons follow the sofa as it turns. Closely spaced buttons make room for each other, with a short line to the joint when needed.
 - Tap + to insert in one step. Undo and Done stay available while the new seat is selected.
+
+## 21 Dec · Clear view of the upholstery
+
+- In 3D the round + buttons now sit outside the sofa. Short lines point to the joints. While these controls are shown, the camera leaves space for them even when zoomed in.
+- Removed the floating seat name and hover text. When you scroll over a +, the tray below the model highlights the piece that will be inserted.

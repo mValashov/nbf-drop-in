@@ -33,10 +33,9 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
  const camera=new THREE.PerspectiveCamera(FOV,1,0.05,80);
  let root=null,box=new THREE.Box3(),yaw=YAW,pitch=PITCH,zoom=1,fit=4,token=0,frame=0,dead=false;
  let offset={x:0,z:0},current=null,dimsOn=true,dimGroup=null,outline=null,hoverBox=null,labels=[],markers=null,ghost=null,ghostToken=0;
- // Dashed floor marks extend an end. Round buttons insert at the joints between seat cushions.
+ // Dashed floor marks extend an end. Round buttons point to joints from outside the sofa.
  // Pointing at a mark or a section makes it the target: the wheel changes it, a click places or picks.
  let inView=false,hideTimer=0,target=null,wheelAt=0,wheelSum=0,cursor={x:0,y:0};
- const hintEl=document.createElement('div');hintEl.className='hint3d';hintEl.hidden=true;layer.append(hintEl);
  let dragging=false,markStates=null,flashUntil=0,fade=0,fadeFrame=0,bubbles=[];
  const marksOn=()=>Boolean(markers)&&(dragging||current?.marksShown||Boolean(current?.pending)||performance.now()<flashUntil);
  function applyMarks(){
@@ -149,17 +148,27 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
  }
  // ---------- camera ----------
  const dirOf=(y,p)=>new THREE.Vector3(Math.sin(y)*Math.cos(p),Math.sin(p),Math.cos(y)*Math.cos(p));
- function frameFor(cam,b,margin=0.8){
-  const target=b.getCenter(new THREE.Vector3()),dir=dirOf(YAW,PITCH);
-  const pts=[];for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z])pts.push(new THREE.Vector3(x,y,z));
-  let lo=0.5,hi=60;
-  for(let i=0;i<24;i++){const dist=(lo+hi)/2;cam.position.copy(target).addScaledVector(dir,dist);cam.lookAt(target);cam.updateMatrixWorld();
-   if(pts.every(p=>{const v=p.clone().project(cam);return Math.abs(v.x)<=margin&&Math.abs(v.y)<=margin*0.9;}))hi=dist;else lo=dist;}
-  return hi;
+ // Solve the horizontal and vertical perspective limits for the eight box corners.
+ function frameFor(cam,b,margin=0.8,vertical=margin*0.9,dir=dirOf(YAW,PITCH)){
+  const center=b.getCenter(new THREE.Vector3()),right=new THREE.Vector3().crossVectors(cam.up,dir).normalize();
+  const up=new THREE.Vector3().crossVectors(dir,right),m=cam.projectionMatrix.elements;
+  let distance=0.5;
+  for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){
+   const v=new THREE.Vector3(x,y,z).sub(center);
+   distance=Math.max(distance,v.dot(dir)+Math.max(Math.abs(v.dot(right))*m[0]/margin,Math.abs(v.dot(up))*m[5]/vertical));
+  }
+  return distance;
  }
+ const reach=32,buttonMargin=22;
  function place(){
-  const target=box.isEmpty()?new THREE.Vector3():box.getCenter(new THREE.Vector3());
-  camera.position.copy(target).addScaledVector(dirOf(yaw,pitch),fit*zoom);camera.lookAt(target);camera.updateMatrixWorld();
+  const target=box.isEmpty()?new THREE.Vector3():box.getCenter(new THREE.Vector3()),dir=dirOf(yaw,pitch);
+  let distance=fit*zoom;
+  // Leave room for the controls only while editing. The inspection view keeps the requested zoom.
+  if(current?.seams?.length&&(current.marksShown||dragging)){
+   const pad=reach+buttonMargin,w=host.clientWidth,h=host.clientHeight;
+   if(w>2*pad&&h>2*pad)distance=Math.max(distance,frameFor(camera,box,1-2*pad/w,1-2*pad/h,dir));
+  }
+  camera.position.copy(target).addScaledVector(dir,distance);camera.lookAt(target);camera.updateMatrixWorld();
  }
  function resize(){
   const w=host.clientWidth||1,h=host.clientHeight||1;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
@@ -202,8 +211,6 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   x.lineWidth=7;x.setLineDash([22,16]);x.beginPath();x.roundRect(14,14,228,228,26);x.stroke();x.setLineDash([]);x.lineWidth=12;x.beginPath();x.moveTo(128,92);x.lineTo(128,164);x.moveTo(92,128);x.lineTo(164,128);x.stroke();
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
  })();
- // The three Drop In modules have the same seat height, including the ottoman.
- const seatHeight=42*CM;
  const MARK=0x8a7d70,HOT=0xb0532c;
  function slots(){
   if(markers){scene.remove(markers);markers=null;}
@@ -222,7 +229,7 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
    for(const s of seams){
     const el=document.createElement('button'),line=document.createElement('i');
     el.type='button';el.className='bubble';el.dataset.key='seam3d-'+s.key;el.setAttribute('aria-label',s.label);
-    line.className='seam-line';line.hidden=true;
+    el.style.visibility='hidden';line.className='seam-line';line.hidden=true;
     el.addEventListener('pointerenter',e=>{
      if(dragging||pointers.size||e.pointerType!=='mouse')return;
      cancelAnimationFrame(hoverFrame);hoverFrame=0;
@@ -230,7 +237,7 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
     });
     el.addEventListener('pointerleave',()=>{if(target?.slot===s.key)setTarget(null);});
     el.addEventListener('click',()=>{setTarget(null);onSlot?.(s.key);});
-    layer.append(line,el);bubbles.push({key:s.key,el,line,at:world(s.x,s.y,seatHeight)});
+    layer.append(line,el);bubbles.push({key:s.key,el,line,edge:s.edge,at:world(s.x,s.y,0)});
    }
    scene.add(markers);
   }
@@ -239,7 +246,7 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
  // The target mark turns the accent colour and fills; a section under the pointer gets a light outline.
  const BLUE=0x3f7fe0;
  function paintMarks(){
-  for(const b of bubbles){const st=markStates?.[b.key]||((target?.slot===b.key||current?.pending===b.key)?'hot':null);b.el.dataset.state=st||'';}
+  for(const b of bubbles){const st=markStates?.[b.key]||((target?.slot===b.key||current?.pending===b.key)?'hot':null);b.el.dataset.state=st||'';b.line.classList.toggle('hot',st==='hot');}
   if(markers)for(const m of markers.children){
    const k=m.userData.slotKey,st=markStates?.[k]||((target?.slot===k||current?.pending===k)?'hot':null);
    if(m.userData.fill){m.material.color.setHex(st==='no'?BLUE:HOT);m.userData.base=st==='hot'?0.2:st==='no'?0.07:st==='ok'?0.08:0;}
@@ -251,7 +258,6 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
  function setTarget(t,force){
   const same=(t?.slot||t?.part||null)===(target?.slot||target?.part||null);
   target=t;if(!same||force){paintMarks();onTarget?.(t?{...t}:null);}
-  if(!t){hintEl.hidden=true;}
   draw();
  }
  // A see-through stand-in for the piece a mark would add, in its real place and turn.
@@ -276,71 +282,95 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   }
   draw();
  }
- let selMark=null;const selTag=document.createElement('div');selTag.className='seltag';selTag.hidden=true;layer.append(selTag);let selAt=null;
+ let selMark=null;
  const selTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
   x.fillStyle='rgba(255,255,255,0.22)';x.beginPath();x.roundRect(10,10,236,236,28);x.fill();x.strokeStyle='#fff';x.lineWidth=12;x.beginPath();x.roundRect(10,10,236,236,28);x.stroke();
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
  function highlight(){
   glow();
-  if(selMark){scene.remove(selMark);selMark=null;}selTag.hidden=true;selAt=null;
+  if(selMark){scene.remove(selMark);selMark=null;}
   const id=current?.pick;if(!id||!root)return;
   const g=root.children.find(c=>c.userData.partId===id);if(!g)return;
   const b=new THREE.Box3().setFromObject(g),w=b.max.x-b.min.x+0.07,d=b.max.z-b.min.z+0.07;
   selMark=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({map:selTex,color:HOT,transparent:true,depthWrite:false}));
   selMark.rotation.x=-Math.PI/2;selMark.position.set((b.min.x+b.max.x)/2,0.003,(b.min.z+b.max.z)/2);selMark.renderOrder=1;scene.add(selMark);
-  if(current.pickLabel){selTag.textContent=current.pickLabel;selTag.hidden=false;selAt=new THREE.Vector3((b.min.x+b.max.x)/2,b.max.y+0.12,(b.min.z+b.max.z)/2);}
   draw();
  }
  function overlay(){
   const w=host.clientWidth,h=host.clientHeight;
   const put=(el,at)=>{const v=at.clone().project(camera),x=(v.x+1)/2*w,y=(1-v.y)/2*h;el.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-50%)';el.style.visibility=v.z<1?'visible':'hidden';};
   labels.forEach(l=>put(l.el,l.at));
-  if(!w||!h)return;
-  if(bubbles.length&&markers?.visible)positionSeams(w,h);
-  if(selAt&&!selTag.hidden){
-   // Move the label, never the insertion point, when a wing projects across the selected seat.
-   const v=selAt.clone().project(camera),half=selTag.offsetWidth/2;
-   const x=Math.max(half+4,Math.min(w-half-4,(v.x+1)*w/2));
-   let y=(1-v.y)*h/2;
-   if(markers?.visible)for(const b of bubbles){
-    if(Math.abs(b.x-x)<half+16)y=Math.min(y,b.y-32);
-   }
-   selTag.style.transform='translate('+x+'px,'+Math.max(16,y)+'px) translate(-50%,-50%)';
-  }
+  if(w&&h&&bubbles.length&&markers?.visible)positionSeams(w,h);
  }
+ // Attach each group of controls to a projected outside edge. A supporting edge has every
+ // corner of the sofa on the same side, so a stem pointing outwards cannot cross the model.
  function positionSeams(w,h){
-  // Project the cushion joints each frame. Spread only colliding controls, equally in both directions.
-  const gap=30;
-  for(const b of bubbles){
-   const p=b.at.clone().project(camera);
-   b.x=b.ax=(p.x+1)*w/2;b.y=b.ay=(1-p.y)*h/2;
-   b.el.style.visibility=p.z<1?'visible':'hidden';
+  const screen=p=>{const q=p.clone().project(camera);return new THREE.Vector2((q.x+1)*w/2,(1-q.y)*h/2);};
+  const corners=[];
+  for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])
+   corners.push(screen(new THREE.Vector3(x,y,z)));
+  const center=screen(box.getCenter(new THREE.Vector3()));
+  const edges=[];
+  for(const edge of ['row','left','right']){
+   const group=bubbles.filter(b=>b.edge===edge);if(!group.length)continue;
+   const axis=edge==='row'?'x':'z',cross=axis==='x'?'z':'x';
+   const outer=edge==='right'?box.max:box.min,inner=outer===box.max?box.min:box.max;
+   let best=null;
+   for(const side of [outer,inner])for(const height of [box.max.y,box.min.y]){
+    const point=value=>{const p=new THREE.Vector3();p[axis]=value;p[cross]=side[cross];p.y=height;return screen(p);};
+    const a=point(box.min[axis]),d=point(box.max[axis]).sub(a).normalize();
+    if(!d.lengthSq())continue;
+    const n=new THREE.Vector2(-d.y,d.x);
+    if(n.dot(center)>n.dot(a))n.negate();
+    if(corners.some(p=>n.dot(p)>n.dot(a)+0.01))continue;
+    const anchors=group.map(b=>point(b.at[axis]));
+    const cost=(side===outer?0:2)+(height===box.max.y?0:1);
+    if(!best||cost<best.cost)best={cost,d,n,anchors};
+   }
+   // Viewed end-on from below the backrest, neither long edge is on the silhouette.
+   // Stack its controls along the outside of the visible end face instead.
+   if(!best){
+    const sign=Math.sign(cross==='x'?Math.cos(yaw):-Math.sin(yaw));
+    const n=new THREE.Vector2(edge==='right'?sign:-sign,0);
+    const d=new THREE.Vector2(0,Math.sign(axis==='x'?Math.sin(yaw):Math.cos(yaw)));
+    const limit=Math.max(...corners.map(p=>n.dot(p)));
+    const anchors=group.map(b=>{
+     const mid=b.at.clone();mid.y=box.max.y/2;
+     const p=screen(mid);return p.addScaledVector(n,limit-n.dot(p));
+    });
+    best={anchors,d,n};
+   }
+   group.forEach((b,i)=>{
+    b.anchor=best.anchors[i];b.pos=b.anchor.clone().addScaledVector(best.n,reach);b.dir=best.d;
+    edges.push(b);
+   });
   }
-  for(let step=0;step<20;step++){
+  // Slide neighbours along their edge so that even at a shallow angle the buttons stay in order.
+  const gap=36;
+  for(let pass=0;pass<20;pass++){
    let moved=false;
-   for(let i=0;i<bubbles.length;i++){
-    const a=bubbles[i];
-    for(let j=i+1;j<bubbles.length;j++){
-     const b=bubbles[j],dx=b.ax-a.ax,dy=b.ay-a.ay,d=Math.hypot(dx,dy);
-     // Keep the order of the projected joints, even when looking straight along a row.
-     const ux=d?dx/d:1,uy=d?dy/d:0,space=(b.x-a.x)*ux+(b.y-a.y)*uy;
-     if(space>=gap-0.1)continue;
-     const push=(gap-space)/2;
-     a.x-=ux*push;a.y-=uy*push;b.x+=ux*push;b.y+=uy*push;moved=true;
+   for(let i=0;i<edges.length;i++)for(let j=i+1;j<edges.length;j++){
+    const a=edges[i],b=edges[j],delta=b.pos.clone().sub(a.pos);
+    const same=a.edge===b.edge,dist=same?delta.dot(a.dir):delta.length();
+    if(dist>=gap-0.1)continue;
+    const push=(gap-dist)/2;
+    if(same){a.pos.addScaledVector(a.dir,-push);b.pos.addScaledVector(b.dir,push);}
+    else{
+     delta.normalize();
+     a.pos.addScaledVector(a.dir,-push*delta.dot(a.dir));
+     b.pos.addScaledVector(b.dir,push*delta.dot(b.dir));
     }
+    moved=true;
    }
    if(!moved)break;
   }
-  for(const b of bubbles){
-   // Allow full touch targets wherever there is room, without stealing a neighbour's tap.
-   let space=44;
-   for(const other of bubbles)if(b!==other)space=Math.min(space,Math.hypot(b.x-other.x,b.y-other.y));
-   b.el.style.setProperty('--space',Math.floor(space)+'px');
-   const dx=b.ax-b.x,dy=b.ay-b.y,len=Math.hypot(dx,dy);
-   b.el.style.transform='translate('+b.x.toFixed(1)+'px,'+b.y.toFixed(1)+'px) translate(-50%,-50%)';
-   // When viewed nearly end-on, keep a line back to the exact joint.
-   b.line.hidden=len<13;
-   if(!b.line.hidden){b.line.style.width=len+'px';b.line.style.transform='translate('+b.x+'px,'+(b.y-1)+'px) rotate('+Math.atan2(dy,dx)+'rad)';}
+  for(const b of edges){
+   const {x,y}=b.pos,to=b.anchor.clone().sub(b.pos);
+   const space=Math.min(44,...edges.filter(q=>q!==b).map(q=>q.pos.distanceTo(b.pos)));
+   b.el.style.visibility='visible';b.el.style.setProperty('--space',Math.floor(space)+'px');
+   b.el.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%)';
+   b.line.hidden=false;b.line.style.width=Math.max(0,to.length()-4)+'px';
+   b.line.style.transform='translate('+x+'px,'+(y-0.5)+'px) rotate('+Math.atan2(to.y,to.x)+'rad)';
   }
  }
  function framingBox(){
@@ -370,7 +400,7 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
  canvas.addEventListener('pointermove',e=>{
   cursor={x:e.clientX,y:e.clientY};
   if(!pointers.size&&e.pointerType==='mouse'&&root){enterView();
-   if(!hoverFrame){hoverFrame=requestAnimationFrame(()=>{hoverFrame=0;setTarget(hitAt(cursor.x,cursor.y));moveHint();});}}
+   if(!hoverFrame){hoverFrame=requestAnimationFrame(()=>{hoverFrame=0;setTarget(hitAt(cursor.x,cursor.y));});}}
   const last=pointers.get(e.pointerId);if(!last)return;
   moved+=Math.abs(e.clientX-last.x)+Math.abs(e.clientY-last.y);
   if(pointers.size===2){const [a,b]=[...pointers.values()];pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const [c,d]=[...pointers.values()];
@@ -397,15 +427,6 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   }
   zoom=Math.min(1.8,Math.max(0.45,zoom*Math.exp(e.deltaY*0.0012)));place();draw();onChange?.();
  },{passive:false});
- function moveHint(){
-  if(hintEl.hidden)return;
-  hintEl.classList.toggle('building',Boolean(current?.marksShown));
-  if(current?.marksShown){hintEl.style.transform='';return;}
-  const r=host.getBoundingClientRect();
-  const x=Math.min(r.width-hintEl.offsetWidth-8,Math.max(8,cursor.x-r.left+16)),y=Math.min(r.height-hintEl.offsetHeight-8,Math.max(8,cursor.y-r.top+18));
-  hintEl.style.transform='translate('+x.toFixed(0)+'px,'+y.toFixed(0)+'px)';
- }
-
  return {
   // Shows a layout {parts, tables, slots, pick, pickable} in a fabric tint; the latest call wins. Returns its size in inches.
   async show(s,tint){
@@ -419,15 +440,13 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   // Only the pick or the + changed: no reload of the models.
   update(s){if(!root)return;current={...current,...s};slots();highlight();if(target)setTarget(hitAt(cursor.x,cursor.y),true);draw();},
   // Colours for the marks while a piece is dragged ({key:'ok'|'no'|'hot'}), or null; on=true shows them.
-  setMarkStates(states,on){markStates=states;dragging=Boolean(on);paintMarks();applyMarks();},
+  setMarkStates(states,on){markStates=states;dragging=Boolean(on);place();paintMarks();applyMarks();},
   // Every mark's centre on screen (client px).
   marks(){if(!markers)return [];const r=canvas.getBoundingClientRect();return [...bubbles.map(b=>{const q=b.el.getBoundingClientRect();return {key:b.key,x:q.left+q.width/2,y:q.top+q.height/2};}),...markers.children.filter(m=>!m.userData.fill&&m.userData.slotKey).map(m=>{const p=m.position.clone().project(camera);return {key:m.userData.slotKey,x:r.left+(p.x+1)/2*r.width,y:r.top+(1-p.y)/2*r.height};})];},
   // Show the marks for a moment, as a hint.
   flash(ms=2500){flash(ms);},
   // The see-through piece for a mark (parts in the layout's cm), or none.
   preview(parts){return preview(parts);},
-  // The line by the pointer, or none.
-  hint(text){hintEl.hidden=!text;if(text){hintEl.innerHTML=text;moveHint();}},
   // Where a mark is on screen, for a chooser on a phone.
   markRect(key){const bb=bubbles.find(b=>b.key===key);if(bb)return bb.el.getBoundingClientRect();const m=markers?.children.find(o=>o.userData.slotKey===key&&!o.userData.fill);if(!m)return null;const v=m.position.clone().project(camera),r=host.getBoundingClientRect();return {left:r.left+(v.x+1)/2*r.width-20,top:r.top+(1-v.y)/2*r.height-20,width:40,height:40};},
   reframe(){if(!root)return;fit=frameFor(camera,framingBox(),(host.clientWidth||999)<520?0.86:0.72);place();draw();},
