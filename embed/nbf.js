@@ -119,8 +119,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tray .lead{font-size:12.5px;color:var(--muted);white-space:nowrap;margin-right:2px}
 .chip{flex:none;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:4px 12px 4px 4px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;min-height:46px}
 .chip img{width:48px;height:36px;object-fit:contain;pointer-events:none}
-@container (max-width:620px){.tray .lead{display:none}}
-@container (max-width:440px){.tray{gap:6px}.chip{flex:1 1 0;min-width:0;flex-direction:column;align-items:center;gap:0;padding:4px 4px 6px;text-align:center}.chip b{font-size:11.5px;white-space:normal;line-height:1.2}.chip small{font-size:11px}}
+.gallery{container:gal/inline-size}
+@container gal (max-width:640px){.tray .lead{display:none}}
+@container gal (max-width:470px){.tray{gap:6px}.chip{flex:1 1 0;min-width:0;flex-direction:column;align-items:center;gap:0;padding:4px 4px 6px;text-align:center}.chip b{font-size:11.5px;white-space:normal;line-height:1.2}.chip small{font-size:11px}}
 .chip b{display:block;font-size:12.5px;font-weight:600;white-space:nowrap}
 .chip small{font-size:12px;color:var(--muted)}
 .chip:hover{border-color:#b9ab9c;box-shadow:0 2px 8px rgba(0,0,0,.07)}
