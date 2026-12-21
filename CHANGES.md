@@ -98,3 +98,8 @@ To put it online: upload this folder as it is to any static host (index.html at 
 
 - In 3D the round + buttons now sit outside the sofa. Short lines point to the joints. While these controls are shown, the camera leaves space for them even when zoomed in.
 - Removed the floating seat name and hover text. When you scroll over a +, the tray below the model highlights the piece that will be inserted.
+
+## 21 Dec · Single row below the sofa
+
+- The three piece cards share one row with a larger Rotate button when an armless or backless seat is selected. It turns the selection 90° clockwise. Corners still follow the layout.
+- Removed the extra action bars, instructions and caption. Click an empty area of the view or press Escape to finish editing.

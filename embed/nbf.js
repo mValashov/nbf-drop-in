@@ -101,17 +101,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rend img{max-width:100%;max-height:calc(100% - 56px);border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.15)}
 .rend .row{display:flex;gap:8px}
 .rend a,.rend button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:13px;color:inherit;text-decoration:none}
-.caprow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px 12px}
-.reset{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:12px;min-height:32px}
-.reset[hidden]{display:none}
-.cap{margin:0;color:var(--muted);font-size:12.5px;min-height:1.4em}
-.selbar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:#fbf6f1;overflow-x:auto;scrollbar-width:none}
-.selbar[hidden]{display:none}
-.selbar img{width:44px;height:33px;object-fit:contain;flex:none}
-.selbar b{font-size:12.5px;white-space:nowrap;margin-right:2px}
-.selbar .pill{white-space:nowrap;flex:none;min-height:34px}
-.selbar .arrow{width:34px;padding:0;font-size:20px;line-height:1}
-.selbar .go{background:var(--accent);border-color:var(--accent);color:#fff}
 .bubble{--space:44px;z-index:1;position:absolute;left:0;top:0;pointer-events:auto;opacity:0;width:min(34px,var(--space));aspect-ratio:1;border:0;border-radius:50%;background:transparent;padding:0;display:grid;place-items:center;touch-action:manipulation}
 .bubble:disabled{pointer-events:none}
 .bubble::before{content:'';width:min(26px,var(--space) - 8px);aspect-ratio:1;border-radius:50%;border:2px solid #fff;box-sizing:border-box;
@@ -124,16 +113,31 @@ button{font:inherit;color:inherit;cursor:pointer}
 .seam-line.hot{background:#b0532c}
 @media (pointer:coarse){.bubble{width:var(--space)}.bubble::before{width:min(28px,var(--space) - 8px)}}
 
-.tray{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:#fff;overflow-x:auto;scrollbar-width:none}
-.tray[hidden]{display:none}
-.tray .lead{font-size:12.5px;color:var(--muted);white-space:nowrap;margin-right:2px}
-.chip{flex:none;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:4px 12px 4px 4px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;min-height:46px}
-.chip img{width:48px;height:36px;object-fit:contain;pointer-events:none}
 .gallery{container:gal/inline-size}
-@container gal (max-width:640px){.tray .lead{display:none}}
-@container gal (max-width:470px){.tray{gap:6px}.chip{flex:1 1 0;min-width:0;flex-direction:column;align-items:center;gap:0;padding:4px 4px 6px;text-align:center}.chip b{font-size:11.5px;white-space:normal;line-height:1.2}.chip small{font-size:11px}}
+.tray{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);background:#fff}
+.tray[hidden]{display:none}
+.chip,.rotate{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;min-height:50px;min-width:0}
+.chip{flex:1 1 0;border:1px solid var(--line);background:#fff;padding:5px 8px 5px 4px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.chip img{width:48px;height:36px;object-fit:contain;pointer-events:none}
 .chip b{display:block;font-size:12.5px;font-weight:600;white-space:nowrap}
 .chip small{font-size:12px;color:var(--muted)}
+.rotate{flex:0 0 112px;padding:8px;border:0;background:var(--accent);color:#fff;font-size:15px;font-weight:600;touch-action:manipulation}
+.rotate svg{width:21px;height:21px}
+.rotate:hover{background:#49372d}
+.rotate:active{background:#b0532c}
+@container gal (max-width:600px){
+ .tray{gap:6px;padding:8px}
+ .chip,.rotate{flex:1 1 0;flex-direction:column;gap:3px;padding:5px 2px;text-align:center}
+ .chip b{font-size:11.5px;white-space:normal;line-height:1.2}
+ .chip small{font-size:11px}
+ .rotate{gap:7px;font-size:13px}
+ .rotate svg{width:24px;height:24px}
+}
+@container gal (max-width:370px){
+ .tray{gap:4px;padding:6px}
+ .tray:has(.rotate) .chip b{max-width:54px;margin:auto}
+ .rotate{font-size:12px}
+}
 .chip:hover{border-color:#b9ab9c;box-shadow:0 2px 8px rgba(0,0,0,.07)}
 .chip.no{border-color:#9dbcf0;background:#eef4ff;cursor:not-allowed}
 .chip.no img{opacity:.55;filter:saturate(.3)}
@@ -146,15 +150,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .dragchip[hidden]{display:none}
 .dragchip img{width:48px;height:36px;object-fit:contain}
 .dragchip.snapped{opacity:.35}
-.buildbar .tools{display:flex;gap:6px;flex:none}
 .planview .slot.ok .pc,.planview .seamdot.ok circle:last-of-type{stroke:var(--accent);fill:#fbeee6}
 .planview .slot.no .pc,.planview .seamdot.no circle:last-of-type{stroke:#3f7fe0;fill:#eaf1ff}
 .planview .slot.no path,.planview .seamdot.no path{stroke:#3f7fe0}
 .planview .slot.hot .pc,.planview .seamdot.hot circle:last-of-type{fill:var(--accent)}
 .planview .slot.hot path,.planview .seamdot.hot path{stroke:#fff}
 .planview.dragging .slot,.planview.dragging .seamdot{opacity:1;pointer-events:none}
-.buildbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-top:1px solid var(--line);background:#fbf6f1;font-size:12.5px;color:var(--muted)}
-.buildbar[hidden]{display:none}
 .loading{position:absolute;inset:auto 0 46%;text-align:center;color:var(--muted);font-size:13px}
 .eyebrow{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
 h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size:clamp(26px,4cqi,36px);line-height:1.1;margin:0 0 12px}
@@ -184,27 +185,17 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
 .build-link::before{content:'+';font-size:18px;line-height:1}
 .build-link:disabled{border-color:var(--line);color:var(--muted);cursor:default;font-weight:400}
 .build-link:disabled::before{content:none}
-.build{border:1px solid var(--line);border-radius:var(--radius);background:var(--soft);padding:14px;margin-bottom:20px}
-.build-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
-.build-head b{font-weight:600}
-.build-head .tools{display:flex;gap:6px}
-.pill{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:12.5px}
-.pill:disabled{opacity:.45;cursor:not-allowed}
-.sub{font-size:12.5px;color:var(--muted);margin:0 0 8px}
 .pieces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
 .piece{position:relative;display:flex;flex-direction:column;gap:1px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;min-width:0}
 .piece img{width:100%;aspect-ratio:4/3;object-fit:contain;margin-bottom:2px}
 .piece b{font-size:13px;font-weight:600}
 .piece small{font-size:11.5px;color:var(--muted);line-height:1.3}
-@container (max-width:420px){.piece small{display:none}.piece b{font-size:12.5px}.build-head{flex-wrap:wrap}}
+@container (max-width:420px){.piece small{display:none}.piece b{font-size:12.5px}}
 .piece .pp{display:flex;justify-content:space-between;font-size:12px;margin-top:3px}
 .piece .pp em{font-style:normal;font-weight:600}
 .piece:hover:not(:disabled){border-color:#b9ab9c;box-shadow:0 2px 8px rgba(0,0,0,.06)}
 .piece:disabled{opacity:.38;cursor:not-allowed}
 .piece .add{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:15px;line-height:1}
-.sel{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #e3c4b0;border-radius:10px;padding:8px 10px;margin-bottom:8px}
-.sel img{width:64px;height:48px;object-fit:contain;flex:none}
-.sel b{display:block;font-size:13px}.sel small{color:var(--muted);font-size:12px}
 .chooser{position:absolute;z-index:7;width:min(330px,calc(100% - 16px));background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.2);padding:10px}
 .chooser[hidden]{display:none}
 .chooser p{margin:0 0 8px;font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
@@ -225,9 +216,6 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
 .slot path{stroke:var(--accent);stroke-width:1.8}
 .slot .pc{fill:#fff;stroke:var(--accent);stroke-width:1.6;stroke-dasharray:none}
 .slot{cursor:pointer}.slot:hover rect{fill:#f6efe6}
-.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;min-height:30px}
-.hint{color:var(--muted);font-size:12.5px;align-self:center}
-.summary{margin-top:10px;font-size:13px}
 .notice{min-height:1.4em;font-size:13px;color:#9a3b1c;margin:6px 0 0}
 .buy{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;position:relative}
 @container (max-width:760px){.buy{position:sticky;bottom:0;z-index:5;background:#fff;padding:10px 0;box-shadow:0 -10px 14px -12px rgba(0,0,0,.25)}}
@@ -250,7 +238,7 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
    this.modules=data.modules;this.prices=Object.fromEntries(Object.entries(data.modules).map(([k,v])=>[k,v.price]));
    this.fabrics=data.fabrics;this.presets=data.presets;
    this.presetCfg=new Map(this.presets.filter(p=>p.cfg).map(p=>[p.key,this.withIds(p.cfg)]));
-   this.thumbs={};this.history=[];this.building=false;this.pick=null;this.view='3d';this.dimsOn=false;this.marksShown=false;this.brush='armless';this.pending=null;this.heightIn=null;this.viewer=null;this.webgl=null;this.cart={state:'idle'};
+   this.thumbs={};this.building=false;this.pick=null;this.view='3d';this.dimsOn=false;this.marksShown=false;this.brush='armless';this.pending=null;this.heightIn=null;this.viewer=null;this.webgl=null;this.cart={state:'idle'};
    const fabric=params.get('fabric')||el.dataset.fabric||data.defaultFabric;
    this.state={preset:null,cfg:null,fabric:this.fabrics.some(f=>f.key===fabric)?fabric:data.defaultFabric};
    // The link wins over the page's own preset; an unknown or broken code falls back to the default without a word.
@@ -258,7 +246,7 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
    const custom=asked?.startsWith('c:')?parseCode(asked,M,()=>this.id()):null;
    if(custom)this.setCustom(custom);else this.state.preset=this.presets.some(p=>p.key===asked)?asked:data.defaultPreset;
    this.root=el.attachShadow({mode:'open'});
-   this.root.innerHTML='<style>'+STYLE+'</style><div class="ad"><section class="gallery" aria-label="Product view"><div class="gbar"><div class="views" role="group" aria-label="View"></div><div class="gtools"></div></div><div class="stage"><div class="three"></div><div class="planview" hidden></div><p class="loading" hidden>Loading 3D…</p><div class="rend" hidden></div></div><div class="chooser" role="dialog" aria-label="Choose a piece" hidden></div><div class="tray" hidden></div><div class="selbar" hidden></div><div class="buildbar" hidden></div><div class="dragchip" hidden></div><div class="caprow"><p class="cap"></p><button type="button" class="reset" data-key="reset-view" hidden>Reset view</button></div></section><section class="info"></section></div><div class="toast" role="status"></div><p class="sr" aria-live="polite"></p>';
+   this.root.innerHTML='<style>'+STYLE+'</style><div class="ad"><section class="gallery" aria-label="Product view" tabindex="-1"><div class="gbar"><div class="views" role="group" aria-label="View"></div><div class="gtools"></div></div><div class="stage"><div class="three"></div><div class="planview" hidden></div><p class="loading" hidden>Loading 3D…</p><div class="rend" hidden></div></div><div class="chooser" role="dialog" aria-label="Choose a piece" hidden></div><div class="tray" hidden></div><div class="dragchip" hidden></div></section><section class="info"></section></div><div class="toast" role="status"></div><p class="sr" aria-live="polite"></p>';
    this.$=s=>this.root.querySelector(s);
    this.bind();this.render();this.watchStage();this.hookPlan();
    this.watch();
@@ -379,24 +367,6 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
    const m=this.modules[kind],i=this.pieceInfo(kind);
    return '<button type="button" class="piece" '+attrs+(disabled?' disabled title="'+esc(reason)+'"':' title="'+esc(i.title+' · '+i.desc)+'"')+'><span class="add" aria-hidden="true">+</span><img data-mod-img="'+kind+'" src="'+esc(this.pieceImg(kind))+'" alt=""><b>'+esc(i.title)+'</b><small>'+esc(i.desc)+'</small><span class="pp"><span>'+m.widthIn+'″</span><em>'+this.money(m.price)+'</em></span></button>';
   }
-  buildPanel(){
-   const cfg=this.cfg,found=this.pick&&this.M.find(cfg,this.pick),picked=found?.section;
-   const pieces=['armless','corner','backless'].map(k=>this.pieceCard(k,'data-key="add-'+k+'" data-add="'+k+'" aria-label="Add a '+esc(this.pieceInfo(k).title)+', '+this.money(this.modules[k].price)+'"')).join('');
-   const act=(key,label)=>'<button type="button" class="pill" data-key="act-'+key+'" data-act="'+key+'">'+label+'</button>';
-   let selected='';
-   if(picked){
-    const i=this.pieceInfo(picked.kind);
-    const acts=(picked.kind==='corner'?'':act('turn','↻ Rotate'))+(picked.kind==='corner'?act('unarm','Make it an armless seat'):act('arm','Make it a corner'))+(picked.kind==='backless'?act('back','Add a back'):picked.kind==='armless'?act('unback','Make it an ottoman'):'')+act('remove','Remove');
-    selected='<div class="sel"><img data-mod-img="'+picked.kind+'" src="'+esc(this.pieceImg(picked.kind))+'" alt=""><div><b>Selected: '+esc(i.title)+'</b><small>'+esc(i.desc)+'</small><small style="display:block">Change it with the buttons under the view.</small></div></div>';
-   }
-   const {w,d}=this.dims(cfg),n=this.M.sections(cfg).length,same=this.matching(cfg);
-   return '<div class="build" role="group" aria-label="Build your own"><div class="build-head"><b>Build your own</b><span class="tools">'+
-    '<button type="button" class="pill" data-key="undo" data-undo'+(this.history.length?'':' disabled')+'>Undo</button><button type="button" class="pill" data-key="reset" data-reset>Reset</button><button type="button" class="pill" data-key="close" data-close aria-label="Close Build your own">Done</button></span></div>'+
-    selected+
-    '<p class="sub">'+(picked?'Or add a piece next to it:':'Tap a piece to add it at the end, or tap <b>+</b> in the view to put it at an end or between sections. Tap a section to change it.')+'</p>'+
-    '<div class="pieces">'+pieces+'</div>'+
-    '<p class="summary">'+esc((same?same.name:'Custom')+' · '+n+' section'+(n===1?'':'s')+' · '+w+' × '+d+'″ · '+this.money(this.total))+'</p></div>';
-  }
   // The chooser that opens at a +: the three pieces, each greyed out where it can't go, with the reason.
   openChooser(key,rect){
    const cfg=this.cfg;if(!cfg)return;
@@ -452,7 +422,7 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
     const now=this.brushFor(t.slot);this.brush=ok[(ok.indexOf(now)+dir+ok.length)%ok.length];
     track('cfg_scroll',{ab_group:this.group,on:'mark',module:this.brush});
     if(this.pending?.key===t.slot)this.pending.kind=this.brush;
-    this.renderBars();this.onTarget(t);return;
+    this.onTarget(t);return;
    }
    if(t.part)this.swap(t.part,dir);
   }
@@ -464,10 +434,10 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
    if(bad)return this.say(bad);
    track('cfg_swap',{ab_group:this.group,module:kind});return this.edit(this.M.normalize(next),'swap',kind,id);
   }
-  // Swap a section for the next piece that fits there, as the wheel or the arrows on the bar do.
+  // Swap a section for the next piece that fits there.
   swap(id,dir){
    const cfg=this.cfg;if(!cfg)return;
-   if(!this.building){this.building=true;this.start={preset:this.state.preset,cfg:this.state.cfg};this.history=[];}
+   this.building=true;
    const order=this.kinds(),f=this.M.find(cfg,id);if(!f)return;
    const at=order.indexOf(f.section.kind);
    for(let step=1;step<order.length;step++){
@@ -480,7 +450,7 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
   // A click or tap adds the piece immediately and selects it for swapping.
   slotClick(key){
    if(!this.cfg)return;
-   if(!this.building){this.building=true;this.start={preset:this.state.preset,cfg:this.state.cfg};this.history=[];}
+   this.building=true;
    const kind=this.brushFor(key);if(!kind){this.say('Nothing fits there.');return;}
    this.marksShown=true;this.place(kind,key);
   }
@@ -488,7 +458,7 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
   // that takes it, with a see-through preview, and drops there.
   dragStart(kind,e,chip){
    const cfg=this.cfg;if(!cfg)return;
-   if(!this.building){this.building=true;this.start={preset:this.state.preset,cfg:this.state.cfg};this.history=[];this.pick=null;this.renderInfo();this.updateView();}
+   if(!this.building){this.building=true;this.pick=null;this.renderInfo();}
    const s=this.scene(),keys=[...s.slots,...s.seams].map(q=>q.key),ok={};
    for(const key of keys)ok[key]=typeof this.placed(cfg,kind,key,'try')!=='string';
    if(!Object.values(ok).some(Boolean)){this.say('No place for a '+this.pieceInfo(kind).title.toLowerCase()+' in this layout.');return;}
@@ -532,7 +502,7 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
   stepPending(dir){
    const p=this.pending;if(!p)return;const ok=this.validAt(p.key);if(!ok.length)return;
    p.kind=ok[(ok.indexOf(p.kind)+dir+ok.length)%ok.length];this.brush=p.kind;
-   this.viewer?.preview(this.ghostFor(p.key,p.kind));this.renderBars();
+   this.viewer?.preview(this.ghostFor(p.key,p.kind));this.renderTray();
   }
   cancelPending(){this.pending=null;this.viewer?.preview(null);this.renderInfo();this.updateView();}
   // The layout seen from above, with its width and depth in inches. big: the 2D plan view (sections to pick, + on
@@ -570,55 +540,36 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
    pv.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse')return;if(e.target.closest('.tile,.slot,.seamdot')){clearTimeout(this.planTimer);this.planHover=true;this.planPlus();}else this.planOut();});
    pv.addEventListener('pointerleave',()=>this.planOut());}
   planOut(){clearTimeout(this.planTimer);this.planTimer=setTimeout(()=>{this.planHover=false;this.planPlus();},900);}
-  caption(s){
-   const hint=this.cfg?(this.marksShown?'Tap a round + to insert or a dashed + to extend':'Tap the sofa to add or change sections · drag to turn'):this.view==='3d'?'Drag to turn · pinch or scroll to zoom':'Seen from above';
-   this.$('.cap').textContent=this.sizeText(true)+' · '+hint;
-  }
   renderGallery(){
    const can3d=this.webgl!==false;
    if(!can3d)this.view='plan';
    const s=this.scene();
    this.$('.views').innerHTML='<button type="button" data-key="view-3d" data-view="3d" aria-pressed="'+(this.view==='3d')+'"'+(can3d?'':' disabled title="3D needs WebGL"')+'>3D</button><button type="button" data-key="view-plan" data-view="plan" aria-pressed="'+(this.view==='plan')+'">2D plan</button>';
    this.$('.gtools').innerHTML='<button type="button" data-key="dims" data-dims aria-pressed="'+this.dimsOn+'" aria-label="Dimensions" title="Dimensions"><span class="tx">Dimensions</span><span class="ic" aria-hidden="true">W×H</span></button>'+(this.view==='3d'?'<button type="button" class="render" data-key="render" data-render>Render</button>':'');
-   this.$('.three').hidden=this.view!=='3d';this.$('.reset').hidden=this.view!=='3d';
+   this.$('.three').hidden=this.view!=='3d';
    const pv=this.$('.planview');pv.hidden=this.view!=='plan';
    if(this.view==='plan')this.planView(s);else pv.innerHTML='';
-   this.caption(s);this.renderBars();
+   this.renderTray();
    if(this.viewer)this.show3d();else this.need3d(this.view!=='3d');
   }
-  // Under the view: the picked section and what can be done with it, or a line saying Build your own is on.
   syncDims(){const narrow=(this.$('.stage')?.clientWidth||999)<520;this.viewer?.setDims(this.dimsOn&&!(narrow&&this.building));}
   // The pieces under the view: drag one onto a mark, or tap it to add it at the end. A piece that fits nowhere is blue.
   renderTray(){
    const tray=this.$('.tray'),cfg=this.cfg;if(!tray)return;
    if(!cfg||this.view==='none'){tray.hidden=true;tray.innerHTML='';return;}
    const p=this.pending,sel=this.pick&&this.M.find(cfg,this.pick)?.section,keys=p?[p.key]:[...this.scene(true).slots,...this.scene(true).seams].map(q=>q.key);
-   tray.innerHTML='<span class="lead">'+(sel?'Change it to:':p?'Add here:':'Tap a section to change it')+'</span>'+this.kinds().map(k=>{
+   const cards=this.kinds().map(k=>{
     const can=sel?this.swapTo(this.pick,k,true):keys.some(key=>typeof this.placed(cfg,k,key,'try')!=='string'),i=this.pieceInfo(k);
     return '<div class="chip'+(can?'':' no')+'" role="button" tabindex="0" data-key="chip-'+k+'" data-drag="'+k+'" aria-label="'+esc(i.title)+', '+this.money(this.modules[k].price)+(can?'':' (no place for it)')+'" title="'+esc(can?i.desc:sel?'A '+i.title.toLowerCase()+' can’t go in this place':'No place for a '+i.title.toLowerCase()+' in this layout')+'"'+(can?'':' aria-disabled="true"')+((sel?k===sel.kind:p&&can&&k===p.kind)?' data-on="1"':'')+'><img data-mod-img="'+k+'" src="'+esc(this.pieceImg(k))+'" alt=""><span><b>'+esc(i.title)+'</b><small>'+this.money(this.modules[k].price)+'</small></span></div>';}).join('');
-   tray.hidden=false;
-  }
-  renderBars(){
-   this.renderTray();
-   const cfg=this.cfg,found=this.building&&this.pick&&cfg&&this.M.find(cfg,this.pick),picked=found?.section,bar=this.$('.selbar'),bb=this.$('.buildbar');
-   if(this.pending&&cfg&&this.building){
-    const p=this.pending,i=this.pieceInfo(p.kind),n=this.validAt(p.key).length;
-    const where=this.isEnd(p.key)?(p.key==='left'?'At the left end':'At the right end'):'Between sections';
-    bar.innerHTML='<b>'+where+'</b><span class="sub" style="margin:0;white-space:nowrap">choose a piece below</span><span style="flex:1"></span><button type="button" class="pill" data-key="pend-cancel" data-pend-cancel>Cancel</button>';
-    bar.hidden=false;bb.hidden=true;return;
-   }
-   if(picked){
-    const act=(key,label)=>'<button type="button" class="pill" data-key="bar-'+key+'" data-act="'+key+'">'+label+'</button>';
-    bar.innerHTML='<button type="button" class="pill arrow" data-key="swap-prev" data-swap="-1" aria-label="Swap for the previous piece">‹</button><img data-mod-img="'+picked.kind+'" src="'+esc(this.pieceImg(picked.kind))+'" alt=""><b>'+esc(this.pieceInfo(picked.kind).title)+'</b><button type="button" class="pill arrow" data-key="swap-next" data-swap="1" aria-label="Swap for the next piece">›</button>'+(picked.kind==='corner'?'':act('turn','↻ Rotate'))+(picked.kind==='corner'?act('unarm','To armless'):act('arm','To corner'))+(picked.kind==='backless'?act('back','Add back'):picked.kind==='armless'?act('unback','To ottoman'):'')+act('remove','Remove');
-    bar.hidden=false;
-   }else{bar.hidden=true;bar.innerHTML='';}
-   bb.hidden=!(this.building&&cfg);
-   const tools='<span class="tools"><button type="button" class="pill" data-key="undo" data-undo'+(this.history.length?'':' disabled')+'>Undo</button><button type="button" class="pill" data-key="reset" data-reset>Reset</button><button type="button" class="pill" data-key="bar-done" data-close>Done</button></span>';
-   if(!bb.hidden)bb.innerHTML='<span>'+(picked?'Tap <b>+</b> to add a seat':'Tap a seat to edit')+'</span>'+tools;
+   // Corners follow their end of the sofa. Other seats can turn in quarter turns.
+   const rotate=sel&&sel.kind!=='corner'?
+    '<button type="button" class="rotate" data-key="rotate" data-act="turn" title="Rotate selected seat 90° clockwise">'+
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10a9 9 0 1 0-2.3 8.2M21 4v6h-6"/></svg>Rotate</button>':'';
+   tray.innerHTML=cards+rotate;tray.hidden=false;
   }
   watchStage(){if(this.stageWatch)return;this.stageWatch=new ResizeObserver(()=>{if(this.view==='plan')this.planView(this.scene());});this.stageWatch.observe(this.$('.stage'));}
   updateView(){
-   const s=this.scene();this.renderBars();this.caption(s);
+   const s=this.scene();this.renderTray();
    if(this.view==='plan')this.planView(s);
    this.viewer?.update({marksShown:s.marksShown,pick:s.pick,pending:s.pending,slots:s.slots,seams:s.seams,pickable:s.pickable});this.syncDims();
   }
@@ -644,7 +595,7 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
    const s=this.scene();
    this.viewer.show(s,this.look).then(size=>{
     this.$('.loading').hidden=true;if(!size)return;
-    if(size.h&&size.h!==this.heightIn){this.heightIn=size.h;this.caption(this.scene());this.renderInfo();}
+    if(size.h&&size.h!==this.heightIn){this.heightIn=size.h;this.renderInfo();}
    });
   }
   // Every size card is its 3D model in the chosen fabric.
@@ -664,18 +615,23 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
     if(url&&fabric===this.state.fabric){this.thumbs[key]=url;this.root.querySelectorAll('[data-mod-img="'+kind+'"]').forEach(img=>img.src=url);}
    }
   }
+  // Keep Escape local to this widget when a click replaces the focused control.
+  focusEditor(){
+   const active=this.root.activeElement;
+   if(this.building&&(!active||active.matches('.bubble')))this.$('.gallery').focus({preventScroll:true});
+  }
   // A section picked in 3D or on the plan: Build your own opens on it.
   pickSection(id){
    if(!this.cfg)return;
-   if(id&&!this.building){this.building=true;this.start={preset:this.state.preset,cfg:this.state.cfg};this.history=[];}
+   this.building=Boolean(id);
    if(this.pending){this.pending=null;this.viewer?.preview(null);}
-   this.pick=id&&this.pick!==id?id:null;this.marksShown=Boolean(id)||(this.pick!==null);this.notice='';
-   this.renderInfo();this.updateView();
+   this.pick=id&&this.pick!==id?id:null;this.marksShown=this.building;this.notice='';
+   this.renderInfo();this.updateView();this.focusEditor();
   }
   addAt(key){return this.slotClick(key);}
   addAtOld(key,rect){
    if(!this.cfg)return;
-   if(!this.building){this.building=true;this.start={preset:this.state.preset,cfg:this.state.cfg};this.history=[];this.renderInfo();}
+   if(!this.building){this.building=true;this.renderInfo();}
    this.openChooser(key,rect);
   }
   // Render: a still of the view at full size after a short wait, standing in for the real render service.
@@ -706,36 +662,27 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
     const near=this.fabrics.filter(f=>this.available(p,f.key)).sort((a,b)=>dist(a)-dist(b))[0];
     if(!near)return;this.toast(p.name+' comes in '+near.name+'; switched to it.');this.state.fabric=near.key;
    }
-   this.start={preset:key,cfg:null};this.change(()=>{this.state.preset=key;this.state.cfg=null;this.pick=null;this.history=[];if(!this.presetCfg.has(key)){this.building=false;this.marksShown=false;}},['cfg_size',{preset:key,price:this.priceOf(p)}]);
+   this.change(()=>{this.state.preset=key;this.state.cfg=null;this.pick=null;if(!this.presetCfg.has(key)){this.building=false;this.marksShown=false;}},['cfg_size',{preset:key,price:this.priceOf(p)}]);
   }
   openBuild(){
-   if(!this.cfg)return;this.building=true;this.start={preset:this.state.preset,cfg:this.state.cfg};this.history=[];this.pick=null;
+   if(!this.cfg)return;this.building=true;this.pick=null;
    this.marksShown=true;this.renderInfo();this.updateView();
-   this.$('.stage').scrollIntoView({block:'nearest'});
+   this.focusEditor();this.$('.stage').scrollIntoView({block:'nearest'});
   }
   // A block change: the model's answer is a new sofa, or one sentence saying why not, shown instead.
   edit(next,action,kind,pick){
    if(typeof next==='string'){this.notice=next;this.renderInfo();this.say(next);return;}
-   this.history.push({preset:this.state.preset,cfg:this.state.cfg,pick:this.pick});
    this.change(()=>{this.setCustom(next);this.pick=pick===undefined?this.pick:pick;if(this.pick&&!this.M.find(next,this.pick))this.pick=null;},['cfg_block',{action,module:kind||'',sections:this.M.sections(next).length}]);
+   if(this.pick)this.focusEditor();
   }
   add(kind,side){
    const id=this.id(),cfg=this.cfg;
    const at=side?{side}:this.pick?{after:this.pick}:{};
    this.edit(this.M.add(cfg,kind,id,at),'add',kind,id);
   }
-  act(what){
-   const cfg=this.cfg,id=this.pick,kind=this.M.find(cfg,id)?.section.kind;
-   const next=what==='turn'?this.M.turn(cfg,id):what==='remove'?this.M.remove(cfg,id):what==='arm'?this.M.arm(cfg,id,true):what==='unarm'?this.M.arm(cfg,id,false):what==='back'?this.M.back(cfg,id,true):this.M.back(cfg,id,false);
-   this.edit(next,what,kind,what==='remove'?null:id);
-  }
-  undo(){
-   const last=this.history.pop();if(!last)return;
-   this.change(()=>{this.state.preset=last.preset;this.state.cfg=last.cfg;this.pick=last.pick;},['cfg_block',{action:'undo'}]);
-  }
-  reset(){
-   const s=this.start||{preset:this.state.preset,cfg:null};
-   this.change(()=>{this.state.preset=s.preset;this.state.cfg=s.cfg;this.history=[];this.pick=null;},['cfg_block',{action:'reset'}]);
+  rotateSeat(){
+   const id=this.pick,section=id&&this.cfg&&this.M.find(this.cfg,id)?.section;
+   if(section&&section.kind!=='corner')this.edit(this.M.turn(this.cfg,id),'turn',section.kind,id);
   }
   // ---------- share and cart ----------
   async share(to){
@@ -790,21 +737,20 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
    r.addEventListener('pointermove',e=>{if(this.drag)this.dragMove(e);});
    r.addEventListener('pointerup',e=>{if(this.drag)this.dragEnd(e);});
    r.addEventListener('pointercancel',e=>{if(this.drag)this.dragEnd(e,true);});
-   r.addEventListener('keydown',e=>{const chip=e.target.closest?.('[data-drag]');if(chip&&(e.key==='Enter'||e.key===' ')&&!chip.classList.contains('no')){e.preventDefault();this.add(chip.dataset.drag);}if(e.key==='Escape'&&this.drag)this.dragEnd(e,true);});
+   r.addEventListener('keydown',e=>{const chip=e.target.closest?.('[data-drag]');if(chip&&(e.key==='Enter'||e.key===' ')&&!chip.classList.contains('no')){e.preventDefault();if(this.pick)this.swapTo(this.pick,chip.dataset.drag);else this.add(chip.dataset.drag);}if(e.key==='Escape'&&this.drag){e.stopImmediatePropagation();this.dragEnd(e,true);}});
   }
   bind(){
    this.bindDrag();
    const r=this.root;
    r.addEventListener('click',e=>{
     const t=e.target.closest('button,[data-tile],[data-slot],[data-drag]');
-    if(!t&&e.target.closest('.planview')&&this.building){this.pick=null;this.pending=null;this.marksShown=false;this.viewer?.preview(null);this.renderInfo();this.updateView();return;}
+    if(!t&&e.target.closest('.planview')&&this.building)return this.pickSection(null);
     if(!t||!t.closest('.chooser'))this.closeChooser();
     if(!t){this.closeMenu();return;}
     if(t.dataset.place)return this.place(t.dataset.place,t.dataset.at);
     if(t.dataset.pend)return this.stepPending(Number(t.dataset.pend));
     if(t.hasAttribute('data-pend-add')&&this.pending)return this.place(this.pending.kind,this.pending.key);
     if(t.hasAttribute('data-pend-cancel'))return this.cancelPending();
-    if(t.dataset.swap&&this.pick)return this.swap(this.pick,Number(t.dataset.swap));
     if(t.hasAttribute('data-chooser-close'))return;
     if(t.dataset.mat){const type=t.dataset.mat;if(type===(this.fabric.type||'fabric'))return;this.lastColour=this.lastColour||{};this.lastColour[this.fabric.type||'fabric']=this.state.fabric;
      const next=this.fabrics.find(f=>f.key===this.lastColour[type])||this.fabrics.find(f=>(f.type||'fabric')===type);if(next)this.chooseFabric(next.key);return;}
@@ -814,15 +760,10 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
     if(t.hasAttribute('data-dims')){this.dimsOn=!this.dimsOn;t.setAttribute('aria-pressed',String(this.dimsOn));this.syncDims();if(this.view==='plan')this.planView(this.scene());return;}
     if(t.hasAttribute('data-render'))return this.fakeRender();
     if(t.hasAttribute('data-render-close')){this.$('.rend').hidden=true;return;}
-    if(t.dataset.key==='reset-view')return this.viewer?.reset();
     if(t.hasAttribute('data-build'))return this.openBuild();
-    if(t.hasAttribute('data-close')){this.building=false;this.pick=null;this.pending=null;this.marksShown=false;this.viewer?.preview(null);this.closeChooser();this.renderInfo();this.updateView();r.querySelector('[data-build]')?.focus({preventScroll:true});return;}
-    if(t.hasAttribute('data-undo'))return this.undo();
-    if(t.hasAttribute('data-reset'))return this.reset();
-    if(t.dataset.add)return this.add(t.dataset.add);
     if(t.dataset.slot)return this.addAt(t.dataset.slot,t.getBoundingClientRect());
     if(t.dataset.tile){this.pickSection(t.dataset.tile);r.querySelector('[data-tile="'+this.pick+'"]')?.focus();return;}
-    if(t.dataset.act)return this.act(t.dataset.act);
+    if(t.dataset.act==='turn')return this.rotateSeat();
     if(t.hasAttribute('data-share')){
      if(navigator.share&&matchMedia('(pointer:coarse)').matches)return this.share('native');
      const menu=r.querySelector('.menu'),open=menu.hidden;menu.hidden=!open;t.setAttribute('aria-expanded',String(open));if(open)menu.querySelector('button').focus();return;
@@ -833,7 +774,12 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
    r.addEventListener('keydown',e=>{
     const t=e.target;
     if((e.key==='Enter'||e.key===' ')&&(t.dataset?.tile||t.dataset?.slot)){e.preventDefault();t.dispatchEvent(new MouseEvent('click',{bubbles:true}));return;}
-    if(e.key==='Escape'){this.closeMenu();this.closeChooser();this.$('.rend').hidden=true;return;}
+    if(e.key==='Escape'){
+     const editing=this.building&&this.$('.menu').hidden&&this.$('.chooser').hidden&&this.$('.rend').hidden;
+     this.closeMenu();this.closeChooser();this.$('.rend').hidden=true;
+     if(editing)this.pickSection(null);
+     return;
+    }
     // Arrow keys move along a radio group (swatches, sizes), as with any radio buttons.
     const group=t.closest?.('[role=radiogroup]');if(!group)return;
     const step={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!step)return;
