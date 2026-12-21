@@ -37,10 +37,21 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
  // Pointing at a mark or a section makes it the target: the wheel changes it, a click places or picks.
  let inView=false,hideTimer=0,target=null,wheelAt=0,wheelSum=0,cursor={x:0,y:0};
  const hintEl=document.createElement('div');hintEl.className='hint3d';hintEl.hidden=true;layer.append(hintEl);
- const marksOn=()=>Boolean(markers)&&(inView||Boolean(current?.pick)||Boolean(current?.pending));
- function applyMarks(){if(markers)markers.visible=marksOn();draw();}
- function enterView(){clearTimeout(hideTimer);if(!inView){inView=true;applyMarks();}}
- function leaveView(){clearTimeout(hideTimer);hideTimer=setTimeout(()=>{inView=false;setTarget(null);applyMarks();},600);}
+ let dragging=false,markStates=null,flashUntil=0,fade=1,fadeFrame=0;
+ const marksOn=()=>Boolean(markers)&&(dragging||Boolean(current?.pending)||performance.now()<flashUntil);
+ function applyMarks(){
+  const on=marksOn();cancelAnimationFrame(fadeFrame);
+  if(!markers){draw();return;}
+  if(on){fade=1;markers.visible=true;setFade();draw();return;}
+  if(!markers.visible){draw();return;}
+  // fade out over a third of a second
+  const t0=performance.now(),from=fade,step=()=>{fade=Math.max(0,from-(performance.now()-t0)/350);setFade();
+   if(fade>0)fadeFrame=requestAnimationFrame(step);else{markers.visible=false;draw();}};step();
+ }
+ function setFade(){if(markers)for(const m of markers.children)m.material.opacity=(m.userData.base??m.material.opacity)*fade;draw();}
+ function flash(ms){flashUntil=performance.now()+ms;applyMarks();setTimeout(applyMarks,ms+20);}
+ function enterView(){clearTimeout(hideTimer);inView=true;}
+ function leaveView(){clearTimeout(hideTimer);hideTimer=setTimeout(()=>{inView=false;setTarget(null);},300);}
 
  // ---------- models ----------
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),models=new Map();
@@ -212,12 +223,15 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   paintMarks();applyMarks();
  }
  // The target mark turns the accent colour and fills; a section under the pointer gets a light outline.
+ const BLUE=0x3f7fe0;
  function paintMarks(){
-  if(markers)for(const m of markers.children){const hot=(target?.slot&&m.userData.slotKey===target.slot)||(current?.pending&&m.userData.slotKey===current.pending);
-   if(m.userData.fill)m.material.opacity=hot?0.16:0;else{m.material.color.setHex(hot?HOT:MARK);m.material.opacity=hot?1:0.85;}}
-  if(hoverBox){scene.remove(hoverBox);hoverBox=null;}
-  if(target?.part&&target.part!==current?.pick&&root){const g=root.children.find(c=>c.userData.partId===target.part);
-   if(g){const b=new THREE.Box3().setFromObject(g);b.expandByScalar(0.008);hoverBox=new THREE.Box3Helper(b,new THREE.Color(0xd9a487));hoverBox.material.depthTest=false;hoverBox.renderOrder=11;scene.add(hoverBox);}}
+  if(markers)for(const m of markers.children){
+   const k=m.userData.slotKey,st=markStates?.[k]||((target?.slot===k||current?.pending===k)?'hot':null);
+   if(m.userData.fill){m.material.color.setHex(st==='no'?BLUE:HOT);m.userData.base=st==='hot'?0.2:st==='no'?0.07:st==='ok'?0.08:0;}
+   else{m.material.color.setHex(st==='no'?BLUE:st?HOT:MARK);m.userData.base=st==='no'?0.75:st?1:0.85;}
+   m.material.opacity=m.userData.base*fade;
+  }
+  glow();
  }
  function setTarget(t,force){
   const same=(t?.slot||t?.part||null)===(target?.slot||target?.part||null);
@@ -235,13 +249,19 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   parts.forEach((p,i)=>{const g=piece(sources[i],p);g.traverse(o=>{if(o.isMesh){o.material=mat;o.castShadow=false;o.receiveShadow=false;}});ghost.add(g);});
   ghost.position.set(-offset.x,0,-offset.z);ghost.renderOrder=3;scene.add(ghost);draw();
  }
- function highlight(){
-  if(outline){scene.remove(outline);outline=null;}
-  const id=current?.pick;if(!id||!root)return;
-  const g=root.children.find(c=>c.userData.partId===id);if(!g)return;
-  const b=new THREE.Box3().setFromObject(g);b.expandByScalar(0.012);
-  outline=new THREE.Box3Helper(b,new THREE.Color(DIM));outline.material.depthTest=false;outline.renderOrder=11;scene.add(outline);
+ function glow(){
+  if(!root)return;
+  for(const g of root.children){
+   const id=g.userData.partId;if(id===undefined)continue;
+   const level=id===current?.pick?0.16:(target?.part===id&&!dragging)?0.07:0;
+   g.traverse(o=>{if(!o.isMesh)return;
+    if(level){if(!o.userData.own){o.userData.base=o.material;o.material=o.material.clone();o.userData.own=true;}
+     o.material.emissive?.setHex(HOT);if(o.material.emissive)o.material.emissiveIntensity=level;}
+    else if(o.userData.own){o.material.dispose();o.material=o.userData.base;o.userData.own=false;}});
+  }
+  draw();
  }
+ function highlight(){glow();}
  function overlay(){
   const w=host.clientWidth,h=host.clientHeight;
   const put=(el,at)=>{const v=at.clone().project(camera),x=(v.x+1)/2*w,y=(1-v.y)/2*h;el.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-50%)';el.style.visibility=v.z<1?'visible':'hidden';};
@@ -263,7 +283,7 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
  function hitAt(cx,cy){
   if(!root)return null;
   const r=canvas.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height*2-1)),camera);
-  const objs=[...root.children];if(markers?.visible)objs.push(...markers.children.filter(m=>!m.userData.fill));
+  const objs=[...root.children];if(markers?.visible&&fade>0.5)objs.push(...markers.children.filter(m=>!m.userData.fill));
   for(const h of ray.intersectObjects(objs,true)){
    if(h.object.userData.slotKey)return {slot:h.object.userData.slotKey};
    let o=h.object;while(o&&o.userData.partId===undefined&&o!==root)o=o.parent;
@@ -320,6 +340,12 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   },
   // Only the pick or the + changed: no reload of the models.
   update(s){if(!root)return;current={...current,...s};slots();highlight();if(target)setTarget(hitAt(cursor.x,cursor.y),true);draw();},
+  // Colours for the marks while a piece is dragged ({key:'ok'|'no'|'hot'}), or null; on=true shows them.
+  setMarkStates(states,on){markStates=states;dragging=Boolean(on);paintMarks();applyMarks();},
+  // Every mark's centre on screen (client px).
+  marks(){if(!markers)return [];const r=canvas.getBoundingClientRect();return markers.children.filter(m=>!m.userData.fill).map(m=>{const p=m.position.clone().project(camera);return {key:m.userData.slotKey,x:r.left+(p.x+1)/2*r.width,y:r.top+(1-p.y)/2*r.height};});},
+  // Show the marks for a moment, as a hint.
+  flash(ms=2500){flash(ms);},
   // The see-through piece for a mark (parts in the layout's cm), or none.
   preview(parts){return preview(parts);},
   // The line by the pointer, or none.
@@ -346,7 +372,7 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   destroy(){dead=true;renderer.dispose();canvas.remove();layer.remove();}
  };
  function still(group,shot,width,height){
-  const hidden=[dimGroup,outline,markers,ghost,hoverBox].filter(Boolean).map(o=>[o,o.visible]);hidden.forEach(([o])=>o.visible=false);renderer.setClearColor(0xffffff,1);
+  const hidden=[dimGroup,markers,ghost].filter(Boolean).map(o=>[o,o.visible]);hidden.forEach(([o])=>o.visible=false);renderer.setClearColor(0xffffff,1);
   if(group){if(root)root.visible=false;scene.add(group);}
   const size=renderer.getSize(new THREE.Vector2()),ratio=renderer.getPixelRatio();
   renderer.setPixelRatio(1);renderer.setSize(width,height,false);renderer.render(scene,shot);const url=canvas.toDataURL('image/jpeg',0.9);

@@ -5,7 +5,7 @@
  "demo": true,
  "note": "Demo data for the product-page pilot. Preset prices and the one SKU are from the spec’s preset table; module prices are demo values. Sizes with tables are laid out from NBF’s product photos, with simple stand-in tables until NBF sends table models. Every view is the 3D models; no photos or renders.",
  "defaultPreset": "loveseat",
- "defaultFabric": "chestnut",
+ "defaultFabric": "orange",
  "modules": {
   "armless": {
    "name": "Armless seat",
@@ -55,32 +55,6 @@
  },
  "fabrics": [
   {
-   "key": "chestnut",
-   "type": "vinyl",
-   "name": "Chestnut Vinyl",
-   "swatch": "#6c452f",
-   "tint": "#6b5239",
-   "skuSuffix": "_11"
-  },
-  {
-   "key": "black",
-   "type": "vinyl",
-   "name": "Black Vinyl",
-   "swatch": "#2f2f2f",
-   "tint": "#2e2e2e",
-   "skuSuffix": "",
-   "demo": true
-  },
-  {
-   "key": "gray",
-   "type": "vinyl",
-   "name": "Gray Vinyl",
-   "swatch": "#848587",
-   "tint": "#7f848e",
-   "skuSuffix": "",
-   "demo": true
-  },
-  {
    "key": "orange",
    "type": "fabric",
    "name": "Orange Fabric",
@@ -113,6 +87,32 @@
    "name": "Light Gray Fabric",
    "swatch": "#a2a19f",
    "tint": "#868a90",
+   "skuSuffix": "",
+   "demo": true
+  },
+  {
+   "key": "chestnut",
+   "type": "vinyl",
+   "name": "Chestnut Vinyl",
+   "swatch": "#6c452f",
+   "tint": "#6b5239",
+   "skuSuffix": "_11"
+  },
+  {
+   "key": "black",
+   "type": "vinyl",
+   "name": "Black Vinyl",
+   "swatch": "#2f2f2f",
+   "tint": "#2e2e2e",
+   "skuSuffix": "",
+   "demo": true
+  },
+  {
+   "key": "gray",
+   "type": "vinyl",
+   "name": "Gray Vinyl",
+   "swatch": "#848587",
+   "tint": "#7f848e",
    "skuSuffix": "",
    "demo": true
   }

@@ -49,3 +49,12 @@ To put it online: upload this folder as it is to any static host (index.html at 
   - Material settings are in `dropin.json` → `upholstery`, colours in `fabrics[].tint`.
 - **Baked shadows.** Each GLB has an ambient-occlusion map, baked in Blender Cycles (2048 px, with a floor under the piece). It goes on a second UV set (TEXCOORD_1) as `occlusionTexture`, on every material. The upholstery's UV0 was redone as box mapping at one scale (1 unit = 45 cm), so the texture no longer stretches or changes scale from module to module.
 - The scripts are in the Archivizer working folder (bake.py, assemble.mjs, textures.py).
+
+## 21 Dec, afternoon: dragging pieces, cleaner view
+
+- **Tray under the view.** The pieces (Armless / Backless / Corner, with picture and price) now sit right under the 3D view. Drag one onto the sofa: marks that take it are accent-coloured, the ones that don't are blue. The piece snaps to the nearest mark that takes it (within about 150 px) with a see-through preview, and drops there. Tapping a piece adds it at the first free end. A piece with no place in the layout is blue in the tray.
+- **The Build your own panel on the right is gone.** Undo / Reset / Done are in the bar under the view.
+- **Marks show only while a piece is dragged.** When Build your own opens, they also show for about 2.5 s as a hint, then fade out. They no longer get in the way when you are just looking at the sofa.
+- **No more overlapping marks.** A ring between sections moves out or slides along the seam to the nearest free spot, so it never sits on an end mark or another ring.
+- **Selection.** The orange box is gone; the selected section glows softly, and a section under the pointer a little.
+- **Fabric is the default** (Orange), and Fabric comes first in the switch.
