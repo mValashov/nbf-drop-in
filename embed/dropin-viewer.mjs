@@ -11,7 +11,7 @@ export function webglAvailable(){
  try{const c=document.createElement('canvas');return Boolean(c.getContext('webgl2')||c.getContext('webgl'));}catch{return false;}
 }
 
-export function createViewer(host,{base,modules,onPick,onSlot,onChange}={}){
+export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onChange,onTarget,onWheel}={}){
  const canvas=document.createElement('canvas');canvas.className='three-canvas';host.append(canvas);
  const layer=document.createElement('div');layer.className='ov';host.append(layer);
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
@@ -23,15 +23,24 @@ export function createViewer(host,{base,modules,onPick,onSlot,onChange}={}){
  const sun=new THREE.DirectionalLight(0xfff4e2,2.1);sun.position.set(-4,9,6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
  Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:0.5,far:30});sun.shadow.bias=-0.0004;sun.shadow.radius=4;scene.add(sun);
  const fill=new THREE.DirectionalLight(0xe8f0ff,0.55);fill.position.set(6,5,-6);scene.add(fill);
+ // A soft studio around the sofa for reflections (vinyl) and even light: a grey room with two big light panels.
+ {const pm=new THREE.PMREMGenerator(renderer),room=new THREE.Scene();
+  room.add(new THREE.Mesh(new THREE.BoxGeometry(20,10,20),new THREE.MeshBasicMaterial({color:0x8d8a86,side:THREE.BackSide})));
+  const panel=(w,h,x,y,z,ry,rx,c)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));m.position.set(x,y,z);m.rotation.set(rx,ry,0);room.add(m);};
+  panel(8,5,-3,4.8,3,0,Math.PI/2,0xffffff);panel(6,4,-9.8,2.5,2,Math.PI/2,0,0xf2f0ec);panel(5,3,6,3,-9.8,0,0,0xd8dde6);
+  scene.environment=pm.fromScene(room,0.04).texture;scene.environmentIntensity=0.55;pm.dispose();}
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.ShadowMaterial({opacity:0.16}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
  const camera=new THREE.PerspectiveCamera(FOV,1,0.05,80);
  let root=null,box=new THREE.Box3(),yaw=YAW,pitch=PITCH,zoom=1,fit=4,token=0,frame=0,dead=false;
- let offset={x:0,z:0},current=null,dimsOn=true,dimGroup=null,outline=null,labels=[],slotEls=[],ghosts=null,hovering=false,hideTimer=0;
- // The + show while the pointer is on the sofa (or on a +), and while a section is picked; they fade out a moment after.
- const plusOn=()=>hovering||Boolean(current?.pick);
- function applyPlus(){const on=plusOn();layer.classList.toggle('show-plus',on);if(ghosts)ghosts.visible=on;draw();}
- function hoverOn(){clearTimeout(hideTimer);if(!hovering){hovering=true;applyPlus();}}
- function hoverOff(){clearTimeout(hideTimer);hideTimer=setTimeout(()=>{if(hovering){hovering=false;applyPlus();}},900);}
+ let offset={x:0,z:0},current=null,dimsOn=true,dimGroup=null,outline=null,hoverBox=null,labels=[],markers=null,ghost=null,ghostToken=0;
+ // Building: free places are marks on the floor. They show while the mouse is in the view or a section is picked.
+ // Pointing at a mark or a section makes it the target: the wheel changes it, a click places or picks.
+ let inView=false,hideTimer=0,target=null,wheelAt=0,wheelSum=0,cursor={x:0,y:0};
+ const hintEl=document.createElement('div');hintEl.className='hint3d';hintEl.hidden=true;layer.append(hintEl);
+ const marksOn=()=>Boolean(markers)&&(inView||Boolean(current?.pick)||Boolean(current?.pending));
+ function applyMarks(){if(markers)markers.visible=marksOn();draw();}
+ function enterView(){clearTimeout(hideTimer);if(!inView){inView=true;applyMarks();}}
+ function leaveView(){clearTimeout(hideTimer);hideTimer=setTimeout(()=>{inView=false;setTarget(null);applyMarks();},600);}
 
  // ---------- models ----------
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),models=new Map();
@@ -40,6 +49,22 @@ export function createViewer(host,{base,modules,onPick,onSlot,onChange}={}){
   return models.get(kind);
  };
  const tints=new Map(),averages=new Map();
+ // Upholstery: one tileable set per type (fabric, vinyl), laid on UV0 of the seat; the GLB's baked shadows (aoMap) stay.
+ const texLoader=new THREE.TextureLoader(),uphTex={};
+ const texReady=Promise.all(Object.entries(upholstery).flatMap(([type,u])=>['color','normal','rough'].filter(k=>u[k]).map(k=>texLoader.loadAsync(new URL(u[k],base).href).then(t=>{
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;if(k==='color')t.colorSpace=THREE.SRGBColorSpace;(uphTex[type]??={})[k]=t;}).catch(()=>{})))) ;
+ const lookOf=t=>typeof t==='string'||!t?{tint:t||null,type:'fabric'}:t;
+ function upholstered(material,look){
+  const u=upholstery[look.type],tx=uphTex[look.type];if(!u||!tx?.color)return look.tint?tinted(material,look.tint):material;
+  const key=material.uuid+look.type+look.tint;if(tints.has(key))return tints.get(key);
+  const target=new THREE.Color(look.tint||'#9a9a98'),mean=new THREE.Color().setRGB(u.mean??0.8,u.mean??0.8,u.mean??0.8,THREE.SRGBColorSpace).r;
+  const m=new THREE.MeshPhysicalMaterial({name:material.name,map:tx.color,normalMap:tx.normal||null,normalScale:new THREE.Vector2(u.normalScale??0.35,u.normalScale??0.35),
+   roughness:u.roughness??0.9,roughnessMap:tx.rough||null,metalness:0,aoMap:material.aoMap||null,aoMapIntensity:1,envMapIntensity:u.env??0.6});
+  m.color.setRGB(Math.min(4,target.r/mean),Math.min(4,target.g/mean),Math.min(4,target.b/mean));
+  if(u.sheen){m.sheen=u.sheen;m.sheenRoughness=u.sheenRoughness??0.5;m.sheenColor=target.clone().lerp(new THREE.Color(1,1,1),0.25);}
+  if(u.clearcoat){m.clearcoat=u.clearcoat;m.clearcoatRoughness=u.clearcoatRoughness??0.3;}
+  tints.set(key,m);return m;
+ }
  function average(texture){
   if(averages.has(texture.uuid))return averages.get(texture.uuid);
   const out=new THREE.Color(1,1,1);
@@ -57,7 +82,8 @@ export function createViewer(host,{base,modules,onPick,onSlot,onChange}={}){
  }
  function paint(group,kind,tint){
   const names=modules[kind].paint||[];
-  group.traverse(o=>{if(!o.isMesh)return;const material=o.userData.unpainted||o.material;if(!names.includes(material.name))return;o.userData.unpainted=material;o.material=tint?tinted(material,tint):material;});
+  const look=lookOf(tint);
+  group.traverse(o=>{if(!o.isMesh)return;const material=o.userData.unpainted||o.material;if(!names.includes(material.name))return;o.userData.unpainted=material;o.material=upholstered(material,look);});
  }
  // One section: laid with its longer side along the module's, scaled to the footprint, on the floor, turned clockwise
  // (plan) about its footprint and moved to the part's place.
@@ -99,10 +125,11 @@ export function createViewer(host,{base,modules,onPick,onSlot,onChange}={}){
  const footprint=s=>{const all=[...s.parts,...(s.tables||[])];return {x0:Math.min(...all.map(p=>p.x)),y0:Math.min(...all.map(p=>p.y)),x1:Math.max(...all.map(p=>p.x+p.w)),y1:Math.max(...all.map(p=>p.y+p.d))};};
  // The whole layout, centred on the origin by its footprint; resolves once every section's model is in.
  async function build(s,tint){
+  await texReady;
   const sources=await Promise.all(s.parts.map(p=>load(p.kind)));
   const group=new THREE.Group();
   s.parts.forEach((p,i)=>{const g=piece(sources[i],p);paint(g,p.kind,tint);group.add(g);});
-  (s.tables||[]).forEach(t=>group.add(table(t,tint)));
+  (s.tables||[]).forEach(t=>group.add(table(t,lookOf(tint).tint)));
   const f=footprint(s),o={x:(f.x0+f.x1)/2*CM,z:(f.y0+f.y1)/2*CM};
   group.position.set(-o.x,0,-o.z);group.updateMatrixWorld(true);
   return {group,offset:o};
@@ -156,31 +183,57 @@ export function createViewer(host,{base,modules,onPick,onSlot,onChange}={}){
   label('D '+IN(size.z)+'″',new THREE.Vector3(rx,y0,(b.min.z+b.max.z)/2),'d');
   label('H '+IN(size.y)+'″',new THREE.Vector3(hx,b.max.y/2,hz),'h');
  }
+ // A mark is drawn once to a canvas: a dashed square with a + for an end, a ring with a + between sections.
+ const markTex={};
+ function texture(kind){
+  if(markTex[kind])return markTex[kind];
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.strokeStyle='#fff';x.fillStyle='#fff';x.lineCap='round';
+  if(kind==='end'){x.lineWidth=7;x.setLineDash([22,16]);x.beginPath();x.roundRect(14,14,228,228,26);x.stroke();x.setLineDash([]);x.lineWidth=12;x.beginPath();x.moveTo(128,92);x.lineTo(128,164);x.moveTo(92,128);x.lineTo(164,128);x.stroke();}
+  else{x.lineWidth=14;x.beginPath();x.arc(128,128,104,0,Math.PI*2);x.stroke();x.lineWidth=16;x.beginPath();x.moveTo(128,78);x.lineTo(128,178);x.moveTo(78,128);x.lineTo(178,128);x.stroke();}
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return markTex[kind]=t;
+ }
+ const MARK=0x8a7d70,HOT=0xb0532c;
  function slots(){
-  slotEls.forEach(s=>s.el.remove());slotEls=[];
-  if(ghosts){scene.remove(ghosts);ghosts=null;}
-  if(current?.slots?.length){
-   ghosts=new THREE.Group();const mat=new THREE.LineDashedMaterial({color:0x8f8478,dashSize:0.05,gapSize:0.035});
-   for(const s of current.slots){const i=3,pts=[world(s.x+i,s.y+i,0.006),world(s.x+s.w-i,s.y+i,0.006),world(s.x+s.w-i,s.y+s.d-i,0.006),world(s.x+i,s.y+s.d-i,0.006),world(s.x+i,s.y+i,0.006)];
-    const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat);l.computeLineDistances();ghosts.add(l);
-    const fillm=new THREE.Mesh(new THREE.PlaneGeometry((s.w-2*i)*CM,(s.d-2*i)*CM),new THREE.MeshBasicMaterial({color:0xb0532c,transparent:true,opacity:0.07,depthWrite:false}));
-    fillm.rotation.x=-Math.PI/2;fillm.position.copy(world(s.x+s.w/2,s.y+s.d/2,0.004));ghosts.add(fillm);}
-   scene.add(ghosts);
+  if(markers){scene.remove(markers);markers=null;}
+  const ends=current?.slots||[],seams=current?.seams||[];
+  if(ends.length||seams.length){
+   markers=new THREE.Group();markers.renderOrder=2;
+   const flat=(w,d,kind,key,x,y,lift)=>{
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(w*CM,d*CM),new THREE.MeshBasicMaterial({map:texture(kind),color:MARK,transparent:true,opacity:0.85,depthWrite:false}));
+    m.rotation.x=-Math.PI/2;m.position.copy(world(x,y,lift));m.userData.slotKey=key;m.renderOrder=2;
+    const fill=new THREE.Mesh(new THREE.PlaneGeometry(w*CM*0.9,d*CM*0.9),new THREE.MeshBasicMaterial({color:HOT,transparent:true,opacity:0,depthWrite:false}));
+    fill.rotation.x=-Math.PI/2;fill.position.copy(world(x,y,lift-0.001));fill.userData.slotKey=key;fill.userData.fill=true;
+    markers.add(fill,m);
+   };
+   for(const s of ends)flat(s.w-6,s.d-6,'end',s.key,s.x+s.w/2,s.y+s.d/2,0.004);
+   for(const s of seams)flat(30,30,'seam',s.key,s.mx??s.x,s.my??s.y,0.005);
+   scene.add(markers);
   }
-  layer.classList.toggle('show-plus',plusOn());if(ghosts)ghosts.visible=plusOn();
-  for(const s of current?.slots||[]){
-   const el=document.createElement('button');el.type='button';el.className='plus3d';el.textContent='+';
-   el.setAttribute('aria-label',s.label||'Add a seat');el.title=s.label||'Add a seat';el.dataset.key='slot3d-'+s.key;
-   el.addEventListener('click',e=>{e.stopPropagation();onSlot?.(s.key,el.getBoundingClientRect());});el.addEventListener('pointerenter',hoverOn);el.addEventListener('pointerleave',hoverOff);
-   layer.append(el);slotEls.push({el,at:world(s.x+s.w/2,s.y+s.d/2,0.2)});
-  }
-  // Between two sections: a smaller + on the seam, at seat height.
-  for(const s of current?.seams||[]){
-   const el=document.createElement('button');el.type='button';el.className='plus3d seam';el.textContent='+';
-   el.setAttribute('aria-label',s.label||'Add a piece here');el.title=s.label||'Add a piece here';el.dataset.key='seam3d-'+s.key;
-   el.addEventListener('click',e=>{e.stopPropagation();onSlot?.(s.key,el.getBoundingClientRect());});el.addEventListener('pointerenter',hoverOn);el.addEventListener('pointerleave',hoverOff);
-   layer.append(el);slotEls.push({el,at:world(s.x,s.y,0.48)});
-  }
+  paintMarks();applyMarks();
+ }
+ // The target mark turns the accent colour and fills; a section under the pointer gets a light outline.
+ function paintMarks(){
+  if(markers)for(const m of markers.children){const hot=(target?.slot&&m.userData.slotKey===target.slot)||(current?.pending&&m.userData.slotKey===current.pending);
+   if(m.userData.fill)m.material.opacity=hot?0.16:0;else{m.material.color.setHex(hot?HOT:MARK);m.material.opacity=hot?1:0.85;}}
+  if(hoverBox){scene.remove(hoverBox);hoverBox=null;}
+  if(target?.part&&target.part!==current?.pick&&root){const g=root.children.find(c=>c.userData.partId===target.part);
+   if(g){const b=new THREE.Box3().setFromObject(g);b.expandByScalar(0.008);hoverBox=new THREE.Box3Helper(b,new THREE.Color(0xd9a487));hoverBox.material.depthTest=false;hoverBox.renderOrder=11;scene.add(hoverBox);}}
+ }
+ function setTarget(t,force){
+  const same=(t?.slot||t?.part||null)===(target?.slot||target?.part||null);
+  target=t;if(!same||force){paintMarks();onTarget?.(t?{...t}:null);}
+  if(!t){hintEl.hidden=true;}
+  draw();
+ }
+ // A see-through stand-in for the piece a mark would add, in its real place and turn.
+ async function preview(parts){
+  const mine=++ghostToken;
+  if(!parts?.length){if(ghost){scene.remove(ghost);ghost=null;draw();}return;}
+  const sources=await Promise.all(parts.map(p=>load(p.kind)));if(mine!==ghostToken||dead)return;
+  if(ghost)scene.remove(ghost);
+  ghost=new THREE.Group();const mat=new THREE.MeshStandardMaterial({color:0xc8734e,transparent:true,opacity:0.42,depthWrite:false,roughness:0.8});
+  parts.forEach((p,i)=>{const g=piece(sources[i],p);g.traverse(o=>{if(o.isMesh){o.material=mat;o.castShadow=false;o.receiveShadow=false;}});ghost.add(g);});
+  ghost.position.set(-offset.x,0,-offset.z);ghost.renderOrder=3;scene.add(ghost);draw();
  }
  function highlight(){
   if(outline){scene.remove(outline);outline=null;}
@@ -192,11 +245,12 @@ export function createViewer(host,{base,modules,onPick,onSlot,onChange}={}){
  function overlay(){
   const w=host.clientWidth,h=host.clientHeight;
   const put=(el,at)=>{const v=at.clone().project(camera),x=(v.x+1)/2*w,y=(1-v.y)/2*h;el.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-50%)';el.style.visibility=v.z<1?'visible':'hidden';};
-  labels.forEach(l=>put(l.el,l.at));slotEls.forEach(s=>put(s.el,s.at));
+  labels.forEach(l=>put(l.el,l.at));
  }
  function framingBox(){
   const b=box.clone();if(!current)return b;
   for(const s of current.slots||[]){b.expandByPoint(world(s.x,s.y,0));b.expandByPoint(world(s.x+s.w,s.y+s.d,0));}
+  for(const s of current.seams||[]){b.expandByPoint(world((s.mx??s.x)-15,(s.my??s.y)-15,0));b.expandByPoint(world((s.mx??s.x)+15,(s.my??s.y)+15,0));}
   if(dimsOn)b.expandByVector(new THREE.Vector3(0.22,0,0.22));
   return b;
  }
@@ -205,27 +259,54 @@ export function createViewer(host,{base,modules,onPick,onSlot,onChange}={}){
  const pointers=new Map();let moved=0;
  canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;});
  let hoverFrame=0;
+ // What is under a point: a mark (when shown) or a section, whichever is nearer.
+ function hitAt(cx,cy){
+  if(!root)return null;
+  const r=canvas.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height*2-1)),camera);
+  const objs=[...root.children];if(markers?.visible)objs.push(...markers.children.filter(m=>!m.userData.fill));
+  for(const h of ray.intersectObjects(objs,true)){
+   if(h.object.userData.slotKey)return {slot:h.object.userData.slotKey};
+   let o=h.object;while(o&&o.userData.partId===undefined&&o!==root)o=o.parent;
+   if(o&&o.userData.partId!==undefined)return current?.pickable?{part:o.userData.partId}:null;
+  }
+  return null;
+ }
+ canvas.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')enterView();});
  canvas.addEventListener('pointermove',e=>{
-  if(!pointers.size&&e.pointerType==='mouse'&&root&&!hoverFrame){const cx=e.clientX,cy=e.clientY;hoverFrame=requestAnimationFrame(()=>{hoverFrame=0;
-   const r=canvas.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height*2-1)),camera);
-   if(ray.intersectObjects(root.children,true).length)hoverOn();else hoverOff();});}
+  cursor={x:e.clientX,y:e.clientY};
+  if(!pointers.size&&e.pointerType==='mouse'&&root){enterView();
+   if(!hoverFrame){hoverFrame=requestAnimationFrame(()=>{hoverFrame=0;setTarget(hitAt(cursor.x,cursor.y));moveHint();});}}
   const last=pointers.get(e.pointerId);if(!last)return;
   moved+=Math.abs(e.clientX-last.x)+Math.abs(e.clientY-last.y);
   if(pointers.size===2){const [a,b]=[...pointers.values()];pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const [c,d]=[...pointers.values()];
    const before=Math.hypot(a.x-b.x,a.y-b.y),after=Math.hypot(c.x-d.x,c.y-d.y);if(before>0){zoom=Math.min(1.8,Math.max(0.45,zoom*before/after));place();draw();onChange?.();}return;}
+  if(moved>6&&target)setTarget(null);
   yaw-=(e.clientX-last.x)*0.008;pitch=Math.min(1.35,Math.max(0.06,pitch+(e.clientY-last.y)*0.006));
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});place();draw();onChange?.();
  });
  const up=e=>{
   const was=pointers.has(e.pointerId);pointers.delete(e.pointerId);
-  if(!was||moved>6||e.type==='pointercancel'||!root||!current?.pickable)return;
-  const r=canvas.getBoundingClientRect(),ray=new THREE.Raycaster();
-  ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1)),camera);
-  const hit=ray.intersectObjects(root.children,true)[0];let o=hit?.object;while(o&&o.userData.partId===undefined&&o!==root)o=o.parent;
-  onPick?.(o&&o.userData.partId!==undefined?o.userData.partId:null);
+  if(!was||moved>6||e.type==='pointercancel'||!root)return;
+  const hit=hitAt(e.clientX,e.clientY);
+  if(hit?.slot)return onSlot?.(hit.slot,{x:e.clientX,y:e.clientY},e.pointerType);
+  if(current?.pickable)onPick?.(hit?.part??null);
  };
- canvas.addEventListener('pointerup',up);canvas.addEventListener('pointerleave',hoverOff);canvas.addEventListener('pointercancel',up);
- canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.min(1.8,Math.max(0.45,zoom*Math.exp(e.deltaY*0.0012)));place();draw();onChange?.();},{passive:false});
+ canvas.addEventListener('pointerup',up);canvas.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')leaveView();});canvas.addEventListener('pointercancel',up);
+ // The wheel on a mark or a section steps through the pieces (one step per notch, as in a building game); elsewhere it zooms.
+ canvas.addEventListener('wheel',e=>{
+  e.preventDefault();
+  if(target){
+   const now=performance.now();if(now-wheelAt>260)wheelSum=0;wheelSum+=e.deltaY;
+   if(now-wheelAt>160&&Math.abs(wheelSum)>=8){wheelAt=now;const dir=wheelSum>0?1:-1;wheelSum=0;onWheel?.({...target},dir);}
+   return;
+  }
+  zoom=Math.min(1.8,Math.max(0.45,zoom*Math.exp(e.deltaY*0.0012)));place();draw();onChange?.();
+ },{passive:false});
+ function moveHint(){
+  if(hintEl.hidden)return;const r=host.getBoundingClientRect();
+  const x=Math.min(r.width-hintEl.offsetWidth-8,Math.max(8,cursor.x-r.left+16)),y=Math.min(r.height-hintEl.offsetHeight-8,Math.max(8,cursor.y-r.top+18));
+  hintEl.style.transform='translate('+x.toFixed(0)+'px,'+y.toFixed(0)+'px)';
+ }
 
  return {
   // Shows a layout {parts, tables, slots, pick, pickable} in a fabric tint; the latest call wins. Returns its size in inches.
@@ -234,11 +315,17 @@ export function createViewer(host,{base,modules,onPick,onSlot,onChange}={}){
    const same=current&&root&&current.key===s.key;
    if(root)scene.remove(root);root=group;scene.add(root);offset=o;current=s;box=new THREE.Box3().setFromObject(root);
    if(!same){fit=frameFor(camera,framingBox(),(host.clientWidth||999)<520?0.86:0.72);}
-   place();dims();slots();highlight();draw();
+   place();dims();slots();highlight();if(target&&inView)setTarget(hitAt(cursor.x,cursor.y),true);draw();
    const size=box.getSize(new THREE.Vector3());return {w:IN(size.x),d:IN(size.z),h:IN(size.y)};
   },
   // Only the pick or the + changed: no reload of the models.
-  update(s){if(!root)return;current={...current,...s};slots();highlight();applyPlus();},
+  update(s){if(!root)return;current={...current,...s};slots();highlight();if(target)setTarget(hitAt(cursor.x,cursor.y),true);draw();},
+  // The see-through piece for a mark (parts in the layout's cm), or none.
+  preview(parts){return preview(parts);},
+  // The line by the pointer, or none.
+  hint(text){hintEl.hidden=!text;if(text){hintEl.innerHTML=text;moveHint();}},
+  // Where a mark is on screen, for a chooser on a phone.
+  markRect(key){const m=markers?.children.find(o=>o.userData.slotKey===key&&!o.userData.fill);if(!m)return null;const v=m.position.clone().project(camera),r=host.getBoundingClientRect();return {left:r.left+(v.x+1)/2*r.width-20,top:r.top+(1-v.y)/2*r.height-20,width:40,height:40};},
   reframe(){if(!root)return;fit=frameFor(camera,framingBox(),(host.clientWidth||999)<520?0.86:0.72);place();draw();},
   setDims(on){dimsOn=on;dims();if(root){fit=frameFor(camera,framingBox(),(host.clientWidth||999)<520?0.86:0.72);place();}draw();},
   // A still of another layout from the default angle, for a size card; the view is left as it was.
@@ -259,7 +346,7 @@ export function createViewer(host,{base,modules,onPick,onSlot,onChange}={}){
   destroy(){dead=true;renderer.dispose();canvas.remove();layer.remove();}
  };
  function still(group,shot,width,height){
-  const hidden=[dimGroup,outline,ghosts].filter(Boolean).map(o=>[o,o.visible]);hidden.forEach(([o])=>o.visible=false);renderer.setClearColor(0xffffff,1);
+  const hidden=[dimGroup,outline,markers,ghost,hoverBox].filter(Boolean).map(o=>[o,o.visible]);hidden.forEach(([o])=>o.visible=false);renderer.setClearColor(0xffffff,1);
   if(group){if(root)root.visible=false;scene.add(group);}
   const size=renderer.getSize(new THREE.Vector2()),ratio=renderer.getPixelRatio();
   renderer.setPixelRatio(1);renderer.setSize(width,height,false);renderer.render(scene,shot);const url=canvas.toDataURL('image/jpeg',0.9);

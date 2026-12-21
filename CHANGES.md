@@ -1,0 +1,51 @@
+# Drop In configurator: changes (17 Dec)
+
+1. **Dimensions in inches.** W × D × H is shown in the caption and the info line. In 3D there are dimension lines with labels. In the 2D plan, width and depth are marked. The Dimensions button turns them on and off.
+2. **Adding sections in 3D.** At every free end of a sofa there is a + and a dashed footprint on the floor. Clicking + adds a seat and opens Build your own. Clicking a section in 3D selects it (outline) and shows Rotate / Remove / Arm / Back.
+3. **2D and 3D in one view.** A 3D | 2D plan switch at the top of the gallery. The plan is a top view with the same + and section selection. The small plan has been removed from the Build your own panel.
+4. **No photos or renders.** Everything is built from GLB: the main view, all 8 size cards (snapshots in the chosen fabric) and the PDF. Sizes with tables are laid out from the three sections plus simple stand-in tables (code in `dropin-viewer.mjs`, `table()`), until NBF sends table models. Their composition is in `dropin.json` → `presets[].layout / tables`, in cm.
+5. **Render button (stand-in).** It shows progress, then a still of the current view at 1600×1200, with Download. This is where the real render service will connect.
+
+Card dimensions are now calculated from the models, so they no longer disagree with Build your own. Analytics: new events `cfg_view_mode` and `cfg_render`; `cfg_360` has been renamed to `cfg_3d`.
+
+Files: `embed/nbf.js`, `embed/dropin-viewer.mjs`, `assets/clients/nbf/dropin.json`. `index.html` is the demo page.
+
+## Build your own, round 2 (17 Dec, evening)
+
+- **Pieces are shown as pictures.** Each piece card in Build your own is a 3D snapshot of the module in the chosen fabric. Under it are the name, one line on what it is ("Seat with a back, no arms" / "Back on two sides; turns or closes an end" / "Ottoman: no back, no arms"), the width and the price.
+- **Pieces between sections.** There is a small + on every seam between sections: in the row, in the wings, and between a corner and the first seat of its wing. It appears in 3D and on the 2D plan. The + at the ends stays as it was. Any + opens a chooser with the three pieces. A piece that can't go in that spot is greyed out, with the reason in a tooltip; for example, a corner only goes at an end.
+- **The selected section** is shown as a card with its picture. Its actions now have clear names: Rotate / Make it a corner / Make it an armless seat / Make it an ottoman / Add a back / Remove.
+- Logic: `placed()` in nbf.js. An end goes through `M.add`. A seam inserts into `row` or `wings[side]`, then runs `M.check`. New analytics event: `cfg_chooser`.
+
+## Phone and the + (17 Dec, late evening)
+
+- **Loveseat is the default** (`defaultPreset` in dropin.json and `data-preset` on the page).
+- **The + show only in Build your own.** They appear after you press "+ Build your own" or tap a section, and go away on Done. Under the view there is a bar: "Building · tap + to add a piece · Done". When a section is selected, the bar holds its picture and actions instead: Rotate / To corner / To ottoman / Remove.
+- **Bigger + on phones.** End + is 44 px and between-sections + is 36 px on touch screens, each with a larger invisible tap area. They are white with an accent border and fill in when pressed. In the 2D plan they are drawn at the screen's real size, so they don't shrink on a phone.
+- **Phone layout.** The gallery is square, the camera frames the sofa tighter, and the toolbar sits in a row above the view so it no longer covers the model. On a narrow screen, Dimensions becomes "W×H". While building on a phone, the 3D dimension lines hide (W×D×H stays in the caption under the view) so the + have room.
+
+## 17 Dec, 19:15
+
+- Dimensions are off by default; the Dimensions button turns them on.
+- Depth (D) is now drawn on the left side, both in 3D and on the 2D plan, so it no longer crowds the height (H).
+
+## 17 Dec, 19:40
+
+- The + show only while the pointer is over the sofa or a +, or while a section is selected. They hide 0.9 s after the pointer leaves. The same rule applies on the 2D plan. On a phone they appear after you tap the sofa.
+- Fixed: after Render, the dashed + footprints on the floor stayed visible.
+- The Render progress now takes 1.7 s.
+
+To put it online: upload this folder as it is to any static host (index.html at the root). Nothing runs on a server.
+
+## 21 Dec: building like a game, new materials, baked shadows
+
+- **Building like a game.** The floating + are gone. Free places are now marks on the floor: a dashed square at the ends, and a ring between sections, in front of the seam. Pointing at a mark shows a see-through preview of the piece in its real place. The wheel changes the piece (Armless / Backless / Corner, only the ones that fit there), and a click places it. Pointing at a section and scrolling swaps it for the next piece that fits. The wheel zooms everywhere else. A hint by the pointer says what will happen.
+- **On a phone or the 2D plan.** Tapping a mark shows the preview with a bar: ‹ piece › · Add $ · Cancel. A picked section has ‹ › arrows to swap it.
+- **Upholstery.** A Fabric | Vinyl switch:
+  - Vinyl: Chestnut, Black, Gray.
+  - Fabric: Orange, Navy, Green, Light Gray.
+  - The colours are matched to NBF's renders. The textures are tileable, at the same scale on every module (`assets/clients/nbf/uph/`).
+  - Vinyl uses a pebbled grain, clearcoat and studio reflections. Fabric is micro-suede with sheen.
+  - Material settings are in `dropin.json` → `upholstery`, colours in `fabrics[].tint`.
+- **Baked shadows.** Each GLB has an ambient-occlusion map, baked in Blender Cycles (2048 px, with a floor under the piece). It goes on a second UV set (TEXCOORD_1) as `occlusionTexture`, on every material. The upholstery's UV0 was redone as box mapping at one scale (1 unit = 45 cm), so the texture no longer stretches or changes scale from module to module.
+- The scripts are in the Archivizer working folder (bake.py, assemble.mjs, textures.py).

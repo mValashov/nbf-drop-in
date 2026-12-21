@@ -55,49 +55,64 @@
  },
  "fabrics": [
   {
-   "key": "black",
-   "name": "Black Vinyl",
-   "swatch": "#262626",
-   "tint": "#262626",
-   "skuSuffix": "",
-   "demo": true
-  },
-  {
    "key": "chestnut",
+   "type": "vinyl",
    "name": "Chestnut Vinyl",
-   "swatch": "#6a3e2a",
-   "tint": "#6a3e2a",
+   "swatch": "#6c452f",
+   "tint": "#6b5239",
    "skuSuffix": "_11"
   },
   {
-   "key": "gray",
-   "name": "Gray",
-   "swatch": "#9a9a98",
-   "tint": null,
+   "key": "black",
+   "type": "vinyl",
+   "name": "Black Vinyl",
+   "swatch": "#2f2f2f",
+   "tint": "#2e2e2e",
    "skuSuffix": "",
    "demo": true
   },
   {
-   "key": "green",
-   "name": "Green",
-   "swatch": "#5f7564",
-   "tint": "#5f7564",
+   "key": "gray",
+   "type": "vinyl",
+   "name": "Gray Vinyl",
+   "swatch": "#848587",
+   "tint": "#7f848e",
+   "skuSuffix": "",
+   "demo": true
+  },
+  {
+   "key": "orange",
+   "type": "fabric",
+   "name": "Orange Fabric",
+   "swatch": "#8f5a2a",
+   "tint": "#84521f",
    "skuSuffix": "",
    "demo": true
   },
   {
    "key": "navy",
-   "name": "Navy",
-   "swatch": "#2e3a56",
-   "tint": "#2e3a56",
+   "type": "fabric",
+   "name": "Navy Fabric",
+   "swatch": "#1f2b3b",
+   "tint": "#182a4c",
    "skuSuffix": "",
    "demo": true
   },
   {
-   "key": "rust",
-   "name": "Rust",
-   "swatch": "#b4532f",
-   "tint": "#a24a2c",
+   "key": "green",
+   "type": "fabric",
+   "name": "Green Fabric",
+   "swatch": "#334029",
+   "tint": "#313f27",
+   "skuSuffix": "",
+   "demo": true
+  },
+  {
+   "key": "lightgray",
+   "type": "fabric",
+   "name": "Light Gray Fabric",
+   "swatch": "#a2a19f",
+   "tint": "#868a90",
    "skuSuffix": "",
    "demo": true
   }
@@ -580,5 +595,30 @@
     }
    ]
   }
- ]
+ ],
+ "upholstery": {
+  "vinyl": {
+   "label": "Vinyl",
+   "color": "uph/vinyl-color.jpg",
+   "normal": "uph/vinyl-normal.jpg",
+   "rough": "uph/vinyl-rough.jpg",
+   "roughness": 1,
+   "normalScale": 0.3,
+   "clearcoat": 0.25,
+   "clearcoatRoughness": 0.32,
+   "env": 1.0,
+   "mean": 0.8
+  },
+  "fabric": {
+   "label": "Fabric",
+   "color": "uph/fabric-color.jpg",
+   "normal": "uph/fabric-normal.jpg",
+   "roughness": 0.92,
+   "normalScale": 0.35,
+   "sheen": 1,
+   "sheenRoughness": 0.55,
+   "env": 0.45,
+   "mean": 0.8
+  }
+ }
 }
