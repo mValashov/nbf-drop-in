@@ -58,3 +58,11 @@ To put it online: upload this folder as it is to any static host (index.html at 
 - **No more overlapping marks.** A ring between sections moves out or slides along the seam to the nearest free spot, so it never sits on an end mark or another ring.
 - **Selection.** The orange box is gone; the selected section glows softly, and a section under the pointer a little.
 - **Fabric is the default** (Orange), and Fabric comes first in the switch.
+
+## 21 Dec, 16:10: click instead of drag
+
+- **Showing the +.** A click on the sofa shows them; a click beside it (in 3D or on the plan) hides them. Done hides them too.
+- **End marks.** The dashed rectangles at the ends are the buttons, with a + drawn into them in perspective.
+- **Between sections.** The + no longer sits on the product: it is a small round button above the sofa, on a thin leader line up from the seam, like a callout.
+- **Choosing a piece.** A click on any + chooses the place. The bar says "At the right end / Between sections · choose a piece below · Cancel". In the tray, the pieces that fit there are normal and the ones that don't are blue. Pointing at a piece shows it see-through in place, and a click adds it. Dragging still works.
+- **2D.** The + at the ends is now the same size as the + between sections.
