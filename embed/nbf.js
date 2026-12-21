@@ -30,7 +30,7 @@
  const dataFiles=new Map();
  const needData=url=>{if(!dataFiles.has(url))dataFiles.set(url,fetch(url).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}));return dataFiles.get(url);};
  let viewerModule=null;
- const needViewer=()=>viewerModule||=import(new URL('embed/dropin-viewer.mjs?v=16',BASE).href);
+ const needViewer=()=>viewerModule||=import(new URL('embed/dropin-viewer.mjs?v=17',BASE).href);
 
  // Analytics: every event goes to the page's dataLayer (GA4 / GTM) with the visitor's A/B group; no personal data.
  function track(name,data){(window.dataLayer=window.dataLayer||[]).push({event:name,archivizer_collection:'drop-in-lounge',...data});}

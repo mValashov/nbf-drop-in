@@ -278,7 +278,7 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   const b=new THREE.Box3().setFromObject(g),w=b.max.x-b.min.x+0.07,d=b.max.z-b.min.z+0.07;
   selMark=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({map:selTex,color:HOT,transparent:true,depthWrite:false}));
   selMark.rotation.x=-Math.PI/2;selMark.position.set((b.min.x+b.max.x)/2,0.003,(b.min.z+b.max.z)/2);selMark.renderOrder=1;scene.add(selMark);
-  if(current.pickLabel){selTag.textContent=current.pickLabel;selTag.hidden=false;const c=new THREE.Vector3((b.min.x+b.max.x)/2,0,(b.min.z+b.max.z)/2),to=camera.position.clone().setY(0).sub(c).normalize(),r=Math.max(b.max.x-b.min.x,b.max.z-b.min.z)*0.5+0.14;selAt=c.addScaledVector(to,r);}
+  if(current.pickLabel){selTag.textContent=current.pickLabel;selTag.hidden=false;selAt=new THREE.Vector3((b.min.x+b.max.x)/2,b.max.y+0.12,(b.min.z+b.max.z)/2);}
   draw();
  }
  function overlay(){
