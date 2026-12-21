@@ -87,3 +87,9 @@ To put it online: upload this folder as it is to any static host (index.html at 
 
 - **Change a section from the tray.** Tap a section, then pick from the tray below: its current piece is outlined, pieces that can't go in its place are blue, and a tap swaps it (Undo works).
 - **+ between sections back on the floor.** A ring lies in front of each seam. Where it would touch an end mark, a section or another ring, it takes the nearest free spot (further out, or slid along the seam); it is never dropped. A click on a + still puts the shown piece in at once.
+
+## 21 Dec · Inserting a seat between neighbours
+
+- Round + buttons sit on the cushion joints. The 3D view and plan use the same shared edge, including where a wing joins a corner. Dashed outlines still extend the ends.
+- The buttons follow the sofa as it turns. Closely spaced buttons make room for each other, with a short line to the joint when needed.
+- Tap + to insert in one step. Undo and Done stay available while the new seat is selected.

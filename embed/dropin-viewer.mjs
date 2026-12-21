@@ -33,14 +33,15 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
  const camera=new THREE.PerspectiveCamera(FOV,1,0.05,80);
  let root=null,box=new THREE.Box3(),yaw=YAW,pitch=PITCH,zoom=1,fit=4,token=0,frame=0,dead=false;
  let offset={x:0,z:0},current=null,dimsOn=true,dimGroup=null,outline=null,hoverBox=null,labels=[],markers=null,ghost=null,ghostToken=0;
- // Building: free places are marks on the floor. They show while the mouse is in the view or a section is picked.
+ // Dashed floor marks extend an end. Round buttons insert at the joints between seat cushions.
  // Pointing at a mark or a section makes it the target: the wheel changes it, a click places or picks.
  let inView=false,hideTimer=0,target=null,wheelAt=0,wheelSum=0,cursor={x:0,y:0};
  const hintEl=document.createElement('div');hintEl.className='hint3d';hintEl.hidden=true;layer.append(hintEl);
- let hoverShow=false,hoverTimer=0,dragging=false,shown=false,markStates=null,flashUntil=0,fade=1,fadeFrame=0,bubbles=[];
- const marksOn=()=>Boolean(markers)&&(dragging||shown||Boolean(current?.pending)||performance.now()<flashUntil);
+ let dragging=false,markStates=null,flashUntil=0,fade=0,fadeFrame=0,bubbles=[];
+ const marksOn=()=>Boolean(markers)&&(dragging||current?.marksShown||Boolean(current?.pending)||performance.now()<flashUntil);
  function applyMarks(){
   const on=marksOn();cancelAnimationFrame(fadeFrame);
+  for(const b of bubbles)b.el.disabled=!on||dragging;
   if(!markers){draw();return;}
   if(on){fade=1;markers.visible=true;setFade();draw();return;}
   if(!markers.visible){setFade();draw();return;}
@@ -49,7 +50,7 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
    if(fade>0)fadeFrame=requestAnimationFrame(step);else{markers.visible=false;setFade();draw();}};step();
  }
  function setFade(){if(markers)for(const m of markers.children)m.material.opacity=(m.userData.base??m.material.opacity)*fade;
-  for(const b of bubbles){b.el.style.opacity=fade;b.el.style.pointerEvents=fade>0.5&&markers?.visible?'auto':'none';}draw();}
+  for(const b of bubbles)b.el.style.opacity=b.line.style.opacity=fade;draw();}
  function flash(ms){flashUntil=performance.now()+ms;applyMarks();setTimeout(applyMarks,ms+20);}
  function enterView(){clearTimeout(hideTimer);inView=true;}
  function leaveView(){clearTimeout(hideTimer);hideTimer=setTimeout(()=>{inView=false;setTarget(null);},300);}
@@ -195,32 +196,42 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   label('D '+IN(size.z)+'″',new THREE.Vector3(rx,y0,(b.min.z+b.max.z)/2),'d');
   label('H '+IN(size.y)+'″',new THREE.Vector3(hx,b.max.y/2,hz),'h');
  }
- // A mark is drawn once to a canvas: a dashed square with a + for an end, a ring with a + between sections.
- const markTex={};
- function texture(kind){
-  if(markTex[kind])return markTex[kind];
+ // The dashed end footprints follow the floor in perspective.
+ const endTexture=(()=>{
   const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.strokeStyle='#fff';x.fillStyle='#fff';x.lineCap='round';
-  if(kind==='end'){x.lineWidth=7;x.setLineDash([22,16]);x.beginPath();x.roundRect(14,14,228,228,26);x.stroke();x.setLineDash([]);x.lineWidth=12;x.beginPath();x.moveTo(128,92);x.lineTo(128,164);x.moveTo(92,128);x.lineTo(164,128);x.stroke();}
-  else{x.lineWidth=14;x.beginPath();x.arc(128,128,104,0,Math.PI*2);x.stroke();x.lineWidth=16;x.beginPath();x.moveTo(128,78);x.lineTo(128,178);x.moveTo(78,128);x.lineTo(178,128);x.stroke();}
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return markTex[kind]=t;
- }
+  x.lineWidth=7;x.setLineDash([22,16]);x.beginPath();x.roundRect(14,14,228,228,26);x.stroke();x.setLineDash([]);x.lineWidth=12;x.beginPath();x.moveTo(128,92);x.lineTo(128,164);x.moveTo(92,128);x.lineTo(164,128);x.stroke();
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
+ })();
+ // The three Drop In modules have the same seat height, including the ottoman.
+ const seatHeight=42*CM;
  const MARK=0x8a7d70,HOT=0xb0532c;
  function slots(){
   if(markers){scene.remove(markers);markers=null;}
-  bubbles.forEach(b=>b.el.remove());bubbles=[];
+  bubbles.forEach(b=>{b.el.remove();b.line.remove();});bubbles=[];
   const ends=current?.slots||[],seams=current?.seams||[];
   if(ends.length||seams.length){
-   markers=new THREE.Group();markers.renderOrder=2;
-   const flat=(w,d,kind,key,x,y,lift)=>{
-    const m=new THREE.Mesh(new THREE.PlaneGeometry(w*CM,d*CM),new THREE.MeshBasicMaterial({map:texture(kind),color:MARK,transparent:true,opacity:0.85,depthWrite:false}));
+   markers=new THREE.Group();markers.renderOrder=2;markers.visible=fade>0;
+   const flat=(w,d,key,x,y,lift)=>{
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(w*CM,d*CM),new THREE.MeshBasicMaterial({map:endTexture,color:MARK,transparent:true,opacity:0.85,depthWrite:false}));
     m.rotation.x=-Math.PI/2;m.position.copy(world(x,y,lift));m.userData.slotKey=key;m.renderOrder=2;
     const fill=new THREE.Mesh(new THREE.PlaneGeometry(w*CM*0.9,d*CM*0.9),new THREE.MeshBasicMaterial({color:HOT,transparent:true,opacity:0,depthWrite:false}));
     fill.rotation.x=-Math.PI/2;fill.position.copy(world(x,y,lift-0.001));fill.userData.slotKey=key;fill.userData.fill=true;
     markers.add(fill,m);
    };
-   for(const s of ends)flat(s.w-6,s.d-6,'end',s.key,s.x+s.w/2,s.y+s.d/2,0.004);
-   const top=box.isEmpty()?0.78:box.max.y,lines=[];
-   for(const s of seams)flat(30,30,'seam',s.key,s.mx??s.x,s.my??s.y,0.005);
+   for(const s of ends)flat(s.w-6,s.d-6,s.key,s.x+s.w/2,s.y+s.d/2,0.004);
+   for(const s of seams){
+    const el=document.createElement('button'),line=document.createElement('i');
+    el.type='button';el.className='bubble';el.dataset.key='seam3d-'+s.key;el.setAttribute('aria-label',s.label);
+    line.className='seam-line';line.hidden=true;
+    el.addEventListener('pointerenter',e=>{
+     if(dragging||pointers.size||e.pointerType!=='mouse')return;
+     cancelAnimationFrame(hoverFrame);hoverFrame=0;
+     cursor={x:e.clientX,y:e.clientY};setTarget({slot:s.key});
+    });
+    el.addEventListener('pointerleave',()=>{if(target?.slot===s.key)setTarget(null);});
+    el.addEventListener('click',()=>{setTarget(null);onSlot?.(s.key);});
+    layer.append(line,el);bubbles.push({key:s.key,el,line,at:world(s.x,s.y,seatHeight)});
+   }
    scene.add(markers);
   }
   paintMarks();applyMarks();
@@ -230,7 +241,6 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
  function paintMarks(){
   for(const b of bubbles){const st=markStates?.[b.key]||((target?.slot===b.key||current?.pending===b.key)?'hot':null);b.el.dataset.state=st||'';}
   if(markers)for(const m of markers.children){
-   if(m.userData.leader){m.userData.base=0.8;m.material.opacity=0.8*fade;continue;}
    const k=m.userData.slotKey,st=markStates?.[k]||((target?.slot===k||current?.pending===k)?'hot':null);
    if(m.userData.fill){m.material.color.setHex(st==='no'?BLUE:HOT);m.userData.base=st==='hot'?0.2:st==='no'?0.07:st==='ok'?0.08:0;}
    else{m.material.color.setHex(st==='no'?BLUE:st?HOT:MARK);m.userData.base=st==='no'?0.75:st?1:0.85;}
@@ -285,17 +295,57 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   const w=host.clientWidth,h=host.clientHeight;
   const put=(el,at)=>{const v=at.clone().project(camera),x=(v.x+1)/2*w,y=(1-v.y)/2*h;el.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-50%)';el.style.visibility=v.z<1?'visible':'hidden';};
   labels.forEach(l=>put(l.el,l.at));
-  // the + above the seams: where two would touch on screen, the later one steps aside
-  const placed=[];
-  for(const b of bubbles){const p=b.at.clone().project(camera);let x=(p.x+1)/2*w,y=(1-p.y)/2*h;
-   const free=(a,c)=>!placed.some(q=>Math.hypot(q.x-a,q.y-c)<36);
-   if(!free(x,y)){const o=[[34,-10],[-34,-10],[0,-36],[48,-24],[-48,-24]].find(([dx,dy])=>free(x+dx,y+dy));if(o){x+=o[0];y+=o[1];}}
-   placed.push({x,y});b.el.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-50%)';b.el.style.visibility=p.z<1?'visible':'hidden';}if(selAt&&!selTag.hidden)put(selTag,selAt);
+  if(!w||!h)return;
+  if(bubbles.length&&markers?.visible)positionSeams(w,h);
+  if(selAt&&!selTag.hidden){
+   // Move the label, never the insertion point, when a wing projects across the selected seat.
+   const v=selAt.clone().project(camera),half=selTag.offsetWidth/2;
+   const x=Math.max(half+4,Math.min(w-half-4,(v.x+1)*w/2));
+   let y=(1-v.y)*h/2;
+   if(markers?.visible)for(const b of bubbles){
+    if(Math.abs(b.x-x)<half+16)y=Math.min(y,b.y-32);
+   }
+   selTag.style.transform='translate('+x+'px,'+Math.max(16,y)+'px) translate(-50%,-50%)';
+  }
+ }
+ function positionSeams(w,h){
+  // Project the cushion joints each frame. Spread only colliding controls, equally in both directions.
+  const gap=30;
+  for(const b of bubbles){
+   const p=b.at.clone().project(camera);
+   b.x=b.ax=(p.x+1)*w/2;b.y=b.ay=(1-p.y)*h/2;
+   b.el.style.visibility=p.z<1?'visible':'hidden';
+  }
+  for(let step=0;step<20;step++){
+   let moved=false;
+   for(let i=0;i<bubbles.length;i++){
+    const a=bubbles[i];
+    for(let j=i+1;j<bubbles.length;j++){
+     const b=bubbles[j],dx=b.ax-a.ax,dy=b.ay-a.ay,d=Math.hypot(dx,dy);
+     // Keep the order of the projected joints, even when looking straight along a row.
+     const ux=d?dx/d:1,uy=d?dy/d:0,space=(b.x-a.x)*ux+(b.y-a.y)*uy;
+     if(space>=gap-0.1)continue;
+     const push=(gap-space)/2;
+     a.x-=ux*push;a.y-=uy*push;b.x+=ux*push;b.y+=uy*push;moved=true;
+    }
+   }
+   if(!moved)break;
+  }
+  for(const b of bubbles){
+   // Allow full touch targets wherever there is room, without stealing a neighbour's tap.
+   let space=44;
+   for(const other of bubbles)if(b!==other)space=Math.min(space,Math.hypot(b.x-other.x,b.y-other.y));
+   b.el.style.setProperty('--space',Math.floor(space)+'px');
+   const dx=b.ax-b.x,dy=b.ay-b.y,len=Math.hypot(dx,dy);
+   b.el.style.transform='translate('+b.x.toFixed(1)+'px,'+b.y.toFixed(1)+'px) translate(-50%,-50%)';
+   // When viewed nearly end-on, keep a line back to the exact joint.
+   b.line.hidden=len<13;
+   if(!b.line.hidden){b.line.style.width=len+'px';b.line.style.transform='translate('+b.x+'px,'+(b.y-1)+'px) rotate('+Math.atan2(dy,dx)+'rad)';}
+  }
  }
  function framingBox(){
   const b=box.clone();if(!current)return b;
   for(const s of current.slots||[]){b.expandByPoint(world(s.x,s.y,0));b.expandByPoint(world(s.x+s.w,s.y+s.d,0));}
-  for(const s of current.seams||[]){b.expandByPoint(world((s.mx??s.x)-15,(s.my??s.y)-15,0));b.expandByPoint(world((s.mx??s.x)+15,(s.my??s.y)+15,0));}
   if(dimsOn)b.expandByVector(new THREE.Vector3(0.22,0,0.22));
   return b;
  }
@@ -308,7 +358,7 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
  function hitAt(cx,cy){
   if(!root)return null;
   const r=canvas.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height*2-1)),camera);
-  const objs=[...root.children];if(markers?.visible&&fade>0.5)objs.push(...markers.children.filter(m=>!m.userData.fill&&m.userData.slotKey));
+  const objs=[...root.children];if(marksOn()&&!dragging)objs.push(...markers.children.filter(m=>!m.userData.fill&&m.userData.slotKey));
   for(const h of ray.intersectObjects(objs,true)){
    if(h.object.userData.slotKey)return {slot:h.object.userData.slotKey};
    let o=h.object;while(o&&o.userData.partId===undefined&&o!==root)o=o.parent;
@@ -316,7 +366,7 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   }
   return null;
  }
- canvas.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')enterView();});
+ host.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')enterView();});
  canvas.addEventListener('pointermove',e=>{
   cursor={x:e.clientX,y:e.clientY};
   if(!pointers.size&&e.pointerType==='mouse'&&root){enterView();
@@ -336,9 +386,9 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   if(hit?.slot)return onSlot?.(hit.slot,{x:e.clientX,y:e.clientY},e.pointerType);
   if(current?.pickable)onPick?.(hit?.part??null);
  };
- canvas.addEventListener('pointerup',up);canvas.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')leaveView();});canvas.addEventListener('pointercancel',up);
+ canvas.addEventListener('pointerup',up);host.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')leaveView();});canvas.addEventListener('pointercancel',up);
  // The wheel on a mark or a section steps through the pieces (one step per notch, as in a building game); elsewhere it zooms.
- canvas.addEventListener('wheel',e=>{
+ host.addEventListener('wheel',e=>{
   e.preventDefault();
   if(target){
    const now=performance.now();if(now-wheelAt>260)wheelSum=0;wheelSum+=e.deltaY;
@@ -348,7 +398,10 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   zoom=Math.min(1.8,Math.max(0.45,zoom*Math.exp(e.deltaY*0.0012)));place();draw();onChange?.();
  },{passive:false});
  function moveHint(){
-  if(hintEl.hidden)return;const r=host.getBoundingClientRect();
+  if(hintEl.hidden)return;
+  hintEl.classList.toggle('building',Boolean(current?.marksShown));
+  if(current?.marksShown){hintEl.style.transform='';return;}
+  const r=host.getBoundingClientRect();
   const x=Math.min(r.width-hintEl.offsetWidth-8,Math.max(8,cursor.x-r.left+16)),y=Math.min(r.height-hintEl.offsetHeight-8,Math.max(8,cursor.y-r.top+18));
   hintEl.style.transform='translate('+x.toFixed(0)+'px,'+y.toFixed(0)+'px)';
  }
@@ -371,8 +424,6 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   marks(){if(!markers)return [];const r=canvas.getBoundingClientRect();return [...bubbles.map(b=>{const q=b.el.getBoundingClientRect();return {key:b.key,x:q.left+q.width/2,y:q.top+q.height/2};}),...markers.children.filter(m=>!m.userData.fill&&m.userData.slotKey).map(m=>{const p=m.position.clone().project(camera);return {key:m.userData.slotKey,x:r.left+(p.x+1)/2*r.width,y:r.top+(1-p.y)/2*r.height};})];},
   // Show the marks for a moment, as a hint.
   flash(ms=2500){flash(ms);},
-  // Marks on (after a click on the sofa) or off (a click beside it).
-  showMarks(on){shown=Boolean(on);applyMarks();},
   // The see-through piece for a mark (parts in the layout's cm), or none.
   preview(parts){return preview(parts);},
   // The line by the pointer, or none.
