@@ -293,7 +293,13 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
  function overlay(){
   const w=host.clientWidth,h=host.clientHeight;
   const put=(el,at)=>{const v=at.clone().project(camera),x=(v.x+1)/2*w,y=(1-v.y)/2*h;el.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-50%)';el.style.visibility=v.z<1?'visible':'hidden';};
-  labels.forEach(l=>put(l.el,l.at));bubbles.forEach(b=>put(b.el,b.at));if(selAt&&!selTag.hidden)put(selTag,selAt);
+  labels.forEach(l=>put(l.el,l.at));
+  // the + above the seams: where two would touch on screen, the later one steps aside
+  const placed=[];
+  for(const b of bubbles){const p=b.at.clone().project(camera);let x=(p.x+1)/2*w,y=(1-p.y)/2*h;
+   const free=(a,c)=>!placed.some(q=>Math.hypot(q.x-a,q.y-c)<36);
+   if(!free(x,y)){const o=[[34,-10],[-34,-10],[0,-36],[48,-24],[-48,-24]].find(([dx,dy])=>free(x+dx,y+dy));if(o){x+=o[0];y+=o[1];}}
+   placed.push({x,y});b.el.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-50%)';b.el.style.visibility=p.z<1?'visible':'hidden';}if(selAt&&!selTag.hidden)put(selTag,selAt);
  }
  function framingBox(){
   const b=box.clone();if(!current)return b;

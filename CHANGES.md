@@ -77,3 +77,8 @@ To put it online: upload this folder as it is to any static host (index.html at 
 - The + show after a click on the sofa (not on hover); a click beside it hides them.
 - Between sections, the + is raised above the sofa on a leader line, so it never covers the product.
 - A selected section is no longer lightened. It gets an accent outline on the floor under it and a name tag in front of it ("Armless seat"). The hint by the pointer shows only while the + are on.
+
+## 21 Dec, 16:35
+
+- A click on a + puts the piece in at once (the one shown see-through; the wheel can change it before the click). The new piece is then selected, so ‹ › under the view swap it.
+- Every seam gets its +, the loveseat included (the floor-collision filter for rings is gone, as the + now stand above the sofa). Where two + would touch on screen, one steps aside.

@@ -30,7 +30,7 @@
  const dataFiles=new Map();
  const needData=url=>{if(!dataFiles.has(url))dataFiles.set(url,fetch(url).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}));return dataFiles.get(url);};
  let viewerModule=null;
- const needViewer=()=>viewerModule||=import(new URL('embed/dropin-viewer.mjs?v=14',BASE).href);
+ const needViewer=()=>viewerModule||=import(new URL('embed/dropin-viewer.mjs?v=15',BASE).href);
 
  // Analytics: every event goes to the page's dataLayer (GA4 / GTM) with the visitor's A/B group; no personal data.
  function track(name,data){(window.dataLayer=window.dataLayer||[]).push({event:name,archivizer_collection:'drop-in-lounge',...data});}
@@ -302,19 +302,8 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
     const first=at.get(wing[0].id);if(first)out.push({key:'wing:'+side,x:first.x+first.w/2,y:first.y,mx:inner(first),my:first.y,label});
     wing.slice(0,-1).forEach(sec=>{const a=at.get(sec.id);if(a)out.push({key:'after:'+sec.id,x:a.x+a.w/2,y:a.y+a.d,mx:inner(a),my:a.y+a.d,label});});
    }
-   // A ring sits in front of its seam; where it would touch an end mark, a section or another ring, it moves further
-   // out, and if it still can't fit, it goes (that place can still be reached from the plan).
-   const R=16,boxes=[...ends.map(q=>({x0:q.x+3,y0:q.y+3,x1:q.x+q.w-3,y1:q.y+q.d-3})),...parts.map(q=>({x0:q.x-2,y0:q.y-2,x1:q.x+q.w+2,y1:q.y+q.d+2}))],kept=[];
-   const hits=(x,y)=>boxes.some(b=>x+R>b.x0&&x-R<b.x1&&y+R>b.y0&&y-R<b.y1)||kept.some(k=>Math.hypot(k.mx-x,k.my-y)<2*R+8);
-   for(const q of out){
-    const dx=q.mx-q.x,dy=q.my-q.y,len=Math.hypot(dx,dy)||1,ox=dx/len,oy=dy/len;let best=null;
-    // the nearest free spot: a little further out, or slid along the seam's front
-    for(const push of [0,8,16,24,36,48])for(const lat of [0,12,-12,24,-24,34,-34]){
-     const x=q.mx+ox*push-oy*lat,y=q.my+oy*push+ox*lat,cost=push+Math.abs(lat)*1.2;
-     if((!best||cost<best.cost)&&!hits(x,y))best={x,y,cost};}
-    if(best){q.mx=best.x;q.my=best.y;kept.push(q);}
-   }
-   return kept;
+   // The + between sections stand above the sofa, one per seam, so none is dropped.
+   return out;
   }
   where(cfg,q){return q.type==='row'?'at the '+q.side+' end':cfg.wings[q.side].length?'at the end of the '+q.side+' wing':'in front of the '+q.side+' corner';}
   // Width and depth from the footprint, in inches to the half; height from the 3D model once it is in.
@@ -485,7 +474,8 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
    if(!this.cfg)return;
    if(!this.building){this.building=true;this.start={preset:this.state.preset,cfg:this.state.cfg};this.history=[];}
    const kind=this.brushFor(key);if(!kind){this.say('Nothing fits there.');return;}
-   this.pending={key,kind};this.pick=null;this.marksShown=true;
+   // a click on a + puts the piece shown there right away; it is then selected, so ‹ › swap it
+   this.marksShown=true;return this.place(kind,key);
    this.viewer?.preview(this.ghostFor(key,kind));
    this.renderInfo();this.updateView();
   }
