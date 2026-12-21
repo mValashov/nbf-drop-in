@@ -37,8 +37,8 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
  // Pointing at a mark or a section makes it the target: the wheel changes it, a click places or picks.
  let inView=false,hideTimer=0,target=null,wheelAt=0,wheelSum=0,cursor={x:0,y:0};
  const hintEl=document.createElement('div');hintEl.className='hint3d';hintEl.hidden=true;layer.append(hintEl);
- let dragging=false,shown=false,markStates=null,flashUntil=0,fade=1,fadeFrame=0,bubbles=[];
- const marksOn=()=>Boolean(markers)&&(dragging||shown||Boolean(current?.pending)||performance.now()<flashUntil);
+ let hoverShow=false,hoverTimer=0,dragging=false,shown=false,markStates=null,flashUntil=0,fade=1,fadeFrame=0,bubbles=[];
+ const marksOn=()=>Boolean(markers)&&(dragging||shown||hoverShow||Boolean(current?.pending)||performance.now()<flashUntil);
  function applyMarks(){
   const on=marksOn();cancelAnimationFrame(fadeFrame);
   if(!markers){draw();return;}
@@ -221,12 +221,11 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
    for(const s of ends)flat(s.w-6,s.d-6,'end',s.key,s.x+s.w/2,s.y+s.d/2,0.004);
    const top=box.isEmpty()?0.78:box.max.y,lines=[];
    for(const s of seams){
-    const a=world(s.x,s.y,top+0.03),b=world(s.x,s.y,top+0.22);lines.push(a.x,a.y,a.z,b.x,b.y,b.z);
     const el=document.createElement('button');el.type='button';el.className='bubble';el.textContent='+';el.dataset.key='seam3d-'+s.key;
     el.setAttribute('aria-label',s.label||'Add a piece between these sections');el.title=s.label||'Add a piece here';
     el.addEventListener('click',e=>{e.stopPropagation();onSlot?.(s.key,{x:e.clientX,y:e.clientY},e.pointerType||'mouse');});
     el.addEventListener('pointerenter',()=>{if(!dragging)setTarget({slot:s.key});});el.addEventListener('pointerleave',()=>{if(target?.slot===s.key)setTarget(null);});
-    layer.append(el);bubbles.push({el,key:s.key,at:world(s.x,s.y,top+0.27)});
+    layer.append(el);bubbles.push({el,key:s.key,at:world(s.x,s.y,top+0.08)});
    }
    if(lines.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(lines,3));
     const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x8a7d70,transparent:true,opacity:0.8,depthTest:false}));l.renderOrder=12;l.userData.leader=true;markers.add(l);}
@@ -248,6 +247,8 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
   glow();
  }
  function setTarget(t,force){
+  if(t){clearTimeout(hoverTimer);if(!hoverShow){hoverShow=true;applyMarks();}}
+  else if(hoverShow){clearTimeout(hoverTimer);hoverTimer=setTimeout(()=>{if(!target){hoverShow=false;applyMarks();}},900);}
   const same=(t?.slot||t?.part||null)===(target?.slot||target?.part||null);
   target=t;if(!same||force){paintMarks();onTarget?.(t?{...t}:null);}
   if(!t){hintEl.hidden=true;}

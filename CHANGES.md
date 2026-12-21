@@ -66,3 +66,8 @@ To put it online: upload this folder as it is to any static host (index.html at 
 - **Between sections.** The + no longer sits on the product: it is a small round button above the sofa, on a thin leader line up from the seam, like a callout.
 - **Choosing a piece.** A click on any + chooses the place. The bar says "At the right end / Between sections · choose a piece below · Cancel". In the tray, the pieces that fit there are normal and the ones that don't are blue. Pointing at a piece shows it see-through in place, and a click adds it. Dragging still works.
 - **2D.** The + at the ends is now the same size as the + between sections.
+
+## 21 Dec, 16:20: the + between sections
+
+- The + now show as soon as the pointer is on the sofa, with no need to open Build your own first. They fade out about a second after the pointer leaves. On a phone they appear after a tap on the sofa, and a tap beside it hides them.
+- The + between sections are small dark dots with a white +, sitting right on each seam just above the backrest; the leader line is gone.
