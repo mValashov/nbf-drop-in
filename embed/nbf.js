@@ -30,7 +30,7 @@
  const dataFiles=new Map();
  const needData=url=>{if(!dataFiles.has(url))dataFiles.set(url,fetch(url).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}));return dataFiles.get(url);};
  let viewerModule=null;
- const needViewer=()=>viewerModule||=import(new URL('embed/dropin-viewer.mjs?v=15',BASE).href);
+ const needViewer=()=>viewerModule||=import(new URL('embed/dropin-viewer.mjs?v=16',BASE).href);
 
  // Analytics: every event goes to the page's dataLayer (GA4 / GTM) with the visitor's A/B group; no personal data.
  function track(name,data){(window.dataLayer=window.dataLayer||[]).push({event:name,archivizer_collection:'drop-in-lounge',...data});}
@@ -302,8 +302,19 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
     const first=at.get(wing[0].id);if(first)out.push({key:'wing:'+side,x:first.x+first.w/2,y:first.y,mx:inner(first),my:first.y,label});
     wing.slice(0,-1).forEach(sec=>{const a=at.get(sec.id);if(a)out.push({key:'after:'+sec.id,x:a.x+a.w/2,y:a.y+a.d,mx:inner(a),my:a.y+a.d,label});});
    }
-   // The + between sections stand above the sofa, one per seam, so none is dropped.
-   return out;
+   // Each ring lies on the floor in front of its seam. Where it would touch an end mark, a section or another ring, it
+   // takes the nearest free spot (further out, or slid along the seam); it is never dropped.
+   const R=15,boxes=[...ends.map(q=>({x0:q.x+3,y0:q.y+3,x1:q.x+q.w-3,y1:q.y+q.d-3})),...parts.map(q=>({x0:q.x-2,y0:q.y-2,x1:q.x+q.w+2,y1:q.y+q.d+2}))],kept=[];
+   const hits=(x,y)=>boxes.some(b=>x+R>b.x0&&x-R<b.x1&&y+R>b.y0&&y-R<b.y1)||kept.some(k=>Math.hypot(k.mx-x,k.my-y)<2*R+8);
+   for(const q of out){
+    const dx=q.mx-q.x,dy=q.my-q.y,len=Math.hypot(dx,dy)||1,ox=dx/len,oy=dy/len;let best=null;
+    for(const push of [0,8,16,24,36,48,64,80,96])for(const lat of [0,12,-12,24,-24,34,-34]){
+     const x=q.mx+ox*push-oy*lat,y=q.my+oy*push+ox*lat,cost=push+Math.abs(lat)*1.5;
+     if((!best||cost<best.cost)&&!hits(x,y))best={x,y,cost};}
+    if(best){q.mx=best.x;q.my=best.y;}
+    kept.push(q);
+   }
+   return kept;
   }
   where(cfg,q){return q.type==='row'?'at the '+q.side+' end':cfg.wings[q.side].length?'at the end of the '+q.side+' wing':'in front of the '+q.side+' corner';}
   // Width and depth from the footprint, in inches to the half; height from the 3D model once it is in.
@@ -455,6 +466,14 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
    }
    if(t.part)this.swap(t.part,dir);
   }
+  swapTo(id,kind,test){
+   const cfg=this.cfg,f=cfg&&this.M.find(cfg,id);if(!f)return 'Choose a section first.';
+   if(f.section.kind===kind)return test?true:null;
+   const next=this.M.normalize(cfg),list=f.where==='row'?next.row:next.wings[f.where];list[f.index]={...list[f.index],kind};
+   const bad=this.M.check(next);if(test)return !bad;
+   if(bad)return this.say(bad);
+   track('cfg_swap',{ab_group:this.group,module:kind});return this.edit(this.M.normalize(next),'swap',kind,id);
+  }
   // Swap a section for the next piece that fits there, as the wheel or the arrows on the bar do.
   swap(id,dir){
    const cfg=this.cfg;if(!cfg)return;
@@ -522,7 +541,7 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
    this.viewer?.setMarkStates(null,false);this.viewer?.preview(null);this.planMarks();
    if(cancel)return;
    if(d.key)return this.place(d.kind,d.key);
-   if(!d.moved){if(this.pending){const p=this.pending;if(typeof this.placed(this.cfg,d.kind,p.key,'try')==='string')return this.say('A '+this.pieceInfo(d.kind).title.toLowerCase()+' doesn’t fit there.');return this.place(d.kind,p.key);}this.add(d.kind);return;}   // a tap adds it at the chosen place, or at the first free end
+   if(!d.moved){if(this.pick&&this.M.find(this.cfg,this.pick))return this.swapTo(this.pick,d.kind);if(this.pending){const p=this.pending;if(typeof this.placed(this.cfg,d.kind,p.key,'try')==='string')return this.say('A '+this.pieceInfo(d.kind).title.toLowerCase()+' doesn’t fit there.');return this.place(d.kind,p.key);}this.add(d.kind);return;}   // a tap adds it at the chosen place, or at the first free end
   }
   stepPending(dir){
    const p=this.pending;if(!p)return;const ok=this.validAt(p.key);if(!ok.length)return;
@@ -562,7 +581,7 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
    pv.addEventListener('pointerleave',()=>this.planOut());}
   planOut(){clearTimeout(this.planTimer);this.planTimer=setTimeout(()=>{this.planHover=false;this.planPlus();},900);}
   caption(s){
-   const hint=this.cfg?(this.marksShown?'Tap a + to add a piece · tap beside the sofa to finish':'Tap the sofa to add or change sections · drag to turn'):this.view==='3d'?'Drag to turn · pinch or scroll to zoom':'Seen from above';
+   const hint=this.cfg?(this.marksShown?'Tap a section, then choose below · tap a + on the floor to add':'Tap the sofa to add or change sections · drag to turn'):this.view==='3d'?'Drag to turn · pinch or scroll to zoom':'Seen from above';
    this.$('.cap').textContent=this.sizeText(true)+' · '+hint;
   }
   renderGallery(){
@@ -583,10 +602,10 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
   renderTray(){
    const tray=this.$('.tray'),cfg=this.cfg;if(!tray)return;
    if(!cfg||this.view==='none'){tray.hidden=true;tray.innerHTML='';return;}
-   const p=this.pending,keys=p?[p.key]:[...this.scene(true).slots,...this.scene(true).seams].map(q=>q.key);
-   tray.innerHTML='<span class="lead">'+(p?'Add here:':'Tap the sofa, then a <b>+</b>')+'</span>'+this.kinds().map(k=>{
-    const can=keys.some(key=>typeof this.placed(cfg,k,key,'try')!=='string'),i=this.pieceInfo(k);
-    return '<div class="chip'+(can?'':' no')+'" role="button" tabindex="0" data-key="chip-'+k+'" data-drag="'+k+'" aria-label="'+esc(i.title)+', '+this.money(this.modules[k].price)+(can?'':' (no place for it)')+'" title="'+esc(can?i.desc:'No place for a '+i.title.toLowerCase()+' in this layout')+'"'+(can?'':' aria-disabled="true"')+(p&&can&&k===p.kind?' data-on="1"':'')+'><img data-mod-img="'+k+'" src="'+esc(this.pieceImg(k))+'" alt=""><span><b>'+esc(i.title)+'</b><small>'+this.money(this.modules[k].price)+'</small></span></div>';}).join('');
+   const p=this.pending,sel=this.pick&&this.M.find(cfg,this.pick)?.section,keys=p?[p.key]:[...this.scene(true).slots,...this.scene(true).seams].map(q=>q.key);
+   tray.innerHTML='<span class="lead">'+(sel?'Change it to:':p?'Add here:':'Tap a section to change it')+'</span>'+this.kinds().map(k=>{
+    const can=sel?this.swapTo(this.pick,k,true):keys.some(key=>typeof this.placed(cfg,k,key,'try')!=='string'),i=this.pieceInfo(k);
+    return '<div class="chip'+(can?'':' no')+'" role="button" tabindex="0" data-key="chip-'+k+'" data-drag="'+k+'" aria-label="'+esc(i.title)+', '+this.money(this.modules[k].price)+(can?'':' (no place for it)')+'" title="'+esc(can?i.desc:sel?'A '+i.title.toLowerCase()+' can’t go in this place':'No place for a '+i.title.toLowerCase()+' in this layout')+'"'+(can?'':' aria-disabled="true"')+((sel?k===sel.kind:p&&can&&k===p.kind)?' data-on="1"':'')+'><img data-mod-img="'+k+'" src="'+esc(this.pieceImg(k))+'" alt=""><span><b>'+esc(i.title)+'</b><small>'+this.money(this.modules[k].price)+'</small></span></div>';}).join('');
    tray.hidden=false;
   }
   renderBars(){
@@ -776,6 +795,7 @@ h2{font-family:var(--archivizer-heading,Georgia,serif);font-weight:400;font-size
     if(p.kind!==chip.dataset.drag){p.kind=chip.dataset.drag;this.brush=p.kind;this.viewer?.preview(this.ghostFor(p.key,p.kind));r.querySelectorAll('[data-drag]').forEach(c=>c.toggleAttribute('data-on',c===chip));}});
    r.addEventListener('pointerdown',e=>{const chip=e.target.closest('[data-drag]');if(!chip||e.button>0)return;e.preventDefault();
     if(chip.classList.contains('no')){this.say(chip.title);return;}
+    if(this.pick&&this.M.find(this.cfg,this.pick)){e.preventDefault();this.swapTo(this.pick,chip.dataset.drag);return;}
     chip.setPointerCapture?.(e.pointerId);this.dragStart(chip.dataset.drag,e,chip);});
    r.addEventListener('pointermove',e=>{if(this.drag)this.dragMove(e);});
    r.addEventListener('pointerup',e=>{if(this.drag)this.dragEnd(e);});

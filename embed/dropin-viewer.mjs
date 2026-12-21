@@ -220,16 +220,7 @@ export function createViewer(host,{base,modules,upholstery={},onPick,onSlot,onCh
    };
    for(const s of ends)flat(s.w-6,s.d-6,'end',s.key,s.x+s.w/2,s.y+s.d/2,0.004);
    const top=box.isEmpty()?0.78:box.max.y,lines=[];
-   for(const s of seams){
-    const a=world(s.x,s.y,top+0.03),b=world(s.x,s.y,top+0.21);lines.push(a.x,a.y,a.z,b.x,b.y,b.z);
-    const el=document.createElement('button');el.type='button';el.className='bubble';el.textContent='+';el.dataset.key='seam3d-'+s.key;
-    el.setAttribute('aria-label',s.label||'Add a piece between these sections');el.title=s.label||'Add a piece here';
-    el.addEventListener('click',e=>{e.stopPropagation();onSlot?.(s.key,{x:e.clientX,y:e.clientY},e.pointerType||'mouse');});
-    el.addEventListener('pointerenter',()=>{if(!dragging)setTarget({slot:s.key});});el.addEventListener('pointerleave',()=>{if(target?.slot===s.key)setTarget(null);});
-    layer.append(el);bubbles.push({el,key:s.key,at:world(s.x,s.y,top+0.25)});
-   }
-   if(lines.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(lines,3));
-    const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x3a302a,transparent:true,opacity:0.8,depthTest:false}));l.renderOrder=12;l.userData.leader=true;markers.add(l);}
+   for(const s of seams)flat(30,30,'seam',s.key,s.mx??s.x,s.my??s.y,0.005);
    scene.add(markers);
   }
   paintMarks();applyMarks();

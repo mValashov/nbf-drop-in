@@ -82,3 +82,8 @@ To put it online: upload this folder as it is to any static host (index.html at 
 
 - A click on a + puts the piece in at once (the one shown see-through; the wheel can change it before the click). The new piece is then selected, so ‹ › under the view swap it.
 - Every seam gets its +, the loveseat included (the floor-collision filter for rings is gone, as the + now stand above the sofa). Where two + would touch on screen, one steps aside.
+
+## 21 Dec, 16:40
+
+- **Change a section from the tray.** Tap a section, then pick from the tray below: its current piece is outlined, pieces that can't go in its place are blue, and a tap swaps it (Undo works).
+- **+ between sections back on the floor.** A ring lies in front of each seam. Where it would touch an end mark, a section or another ring, it takes the nearest free spot (further out, or slid along the seam); it is never dropped. A click on a + still puts the shown piece in at once.
